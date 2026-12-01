@@ -134,7 +134,7 @@ function render(locale) {
 }
 
 
-for (const locale of ['en', 'zh', 'ru']) {
+for (const locale of ['en', 'zh', 'ru', 'ja']) {
   const html = render(locale);
   assert.doesNotMatch(html, /dshAcHeaderFrame/, 'the colored header banner stays removed');
   assert.match(html, /role="tablist"/);
@@ -160,7 +160,7 @@ const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const subagentSwitch = (locale, checked) => new RegExp(
   `<button\\b(?=[^>]*role="switch")(?=[^>]*aria-label="${escapeRegExp(dictionaries[locale]['field.resumeSubagentSessions'])}")(?=[^>]*aria-checked="${checked}")`,
 );
-for (const locale of ['en', 'zh', 'ru']) {
+for (const locale of ['en', 'zh', 'ru', 'ja']) {
   assert.match(render(locale), subagentSwitch(locale, 'false'), 'subagent recovery switch renders off by default in General');
 }
 face.edit('resumeSubagentSessions', 'true');
@@ -176,10 +176,12 @@ const expected = Object.entries(face.hooks.autoContinueSettingsCard.getSnapshot(
 const visible = [];
 for (const category of ['general', 'recovery', 'startup', 'prompts', 'safety', 'status']) {
   activeCategory = category;
-  for (const locale of ['en', 'zh', 'ru']) {
+  for (const locale of ['en', 'zh', 'ru', 'ja']) {
     const html = render(locale);
     assert.match(html, new RegExp(`data-category="${category}"[^>]*aria-selected="true"`));
     assert.ok(html.includes(dictionaries[locale][`category.${category}.title`]));
+    const jaTitles = { general: '一般', recovery: '再試行の方針', startup: '起動時の復旧', prompts: '続行テキスト', safety: '安全対策', status: '状態とログ' };
+    if (locale === 'ja') assert.ok(html.includes(jaTitles[category]), `Japanese ${category} title is translated`);
     if (locale === 'en') visible.push(...[...html.matchAll(/data-field="([^"]+)"/g)].map(match => match[1]));
     if (category === 'recovery') {
       assert.ok(html.includes(dictionaries[locale]['field.retryableErrorPatternsPlaceholder']));
@@ -187,6 +189,7 @@ for (const category of ['general', 'recovery', 'startup', 'prompts', 'safety', '
         en: 'Broad fragments can also retry normally skipped authentication or balance errors',
         zh: '宽泛片段也会重试认证、余额等原本跳过的错误',
         ru: 'широкие совпадения также запускают повтор для обычно пропускаемых ошибок аутентификации и баланса',
+        ja: '範囲の広い文字列だと、ふだん飛ばす認証や残高のエラーまで再試行することがあります',
       };
       assert.ok(html.includes(broadGuidance[locale]),
         'custom retry guidance explains the effect on normally skipped errors');
@@ -211,6 +214,7 @@ assert.match(render('en'), /session-&lt;example&gt;/, 'session identifiers are r
 assert.match(render('en'), /<time[^>]*dateTime=/);
 assert.match(render('zh'), /最近原因: 无可见输出/);
 assert.match(render('ru'), /Последняя причина: Нет видимого вывода/);
+assert.match(render('ja'), /直近の理由: 目に見える出力なし/);
 pushBridge({ type: 'state' });
 for (let i = 0; i < 8; i++) await Promise.resolve();
 assert.match(render('en'), /No recovery attempts yet/, 'older host payloads remain compatible');

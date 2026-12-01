@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>中文</b> · <a href="README.ru.md">Русский</a> · <a href="CHANGELOG.md">更新日志</a>
+  <a href="README.md">English</a> · <b>中文</b> · <a href="README.ru.md">Русский</a> · <a href="README.ja.md">日本語</a> · <a href="CHANGELOG.md">更新日志</a>
 </p>
 
 ## 目录
@@ -257,7 +257,7 @@ dsh plugin --profile web remove dsh-client-auto-continue
 
 默认值都是 `''`，即使用内置文本。继续文本支持 `{code}`、`{message}`、`{status}`、`{tool}`、`{turn}`、`{errorCount}` 和 `{elapsed}` 占位符，例如 `继续({tool}: {code})` 会变成 `继续(git push: UPSTREAM)`。护栏文本和循环提示文本支持 `{tool}`，`guardDoneText` 还支持 `{result}`(工具输出的简短摘录)。
 
-内置文本有英文、中文和俄文三套，跟随 DSH 的界面语言：`zh` 和 `zh-*` 用中文，`ru` 和 `ru-*` 用俄文，其他语言一律用英文。你自己填写的非空文本不会因切换语言被替换。
+内置文本有英文、中文、俄文和日文四套，跟随 DSH 的界面语言：`zh` 和 `zh-*` 用中文，`ru` 和 `ru-*` 用俄文，`ja` 和 `ja-*` 用日文，其他语言一律用英文。你自己填写的非空文本不会因切换语言被替换。
 
 <details>
 <summary>内置中文文本</summary>

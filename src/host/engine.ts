@@ -102,6 +102,22 @@ const NOTICE_COPY = {
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: остановлено после ${count} автономных раундов; отправьте сообщение или включите цикл снова, чтобы продолжить`,
   },
+  ja: {
+    notContinuedTitle: 'dsh-auto-continue: セッションのエラーを確認してください',
+    permanentErrorBody: (sessionId: SessionId, summary: string) =>
+      `${sessionId}: ${summary}。このエラーを解決してから続けてください。`,
+    resumeAction: '今すぐ再開',
+    pauseAction: 'このセッションを 1 時間一時停止',
+    continuedTitle: 'dsh-auto-continue: 続行メッセージを送信しました',
+    continuedBody: (sessionId: SessionId, text: string, count: number) =>
+      `${sessionId}: 「${text}」を送信しました(連続試行 ${count} 回)`,
+    stoppedTitle: 'dsh-auto-continue: 再試行の上限に達しました',
+    stoppedBody: (sessionId: SessionId, count: number) =>
+      `${sessionId}: 復旧を ${count} 回連続で試みました。会話を確認してから続けてください。`,
+    loopCapTitle: 'dsh-auto-continue: 自律ループの上限に達しました',
+    loopCapBody: (sessionId: SessionId, count: number) =>
+      `${sessionId}: 自律ループを ${count} ラウンド実行して停止しました。続けるにはメッセージを送るか、ループをもう一度オンにしてください`,
+  },
 } as const satisfies Record<AutoContinueLocale, Record<string, unknown>>;
 
 /** Durable cancel identity reserved for this plugin's loop guard. */
@@ -186,6 +202,8 @@ const HANDOFF_COPY = {
     `Child session ${child} was interrupted by ${code} and can no longer be resumed directly. Check its state, then continue it or wrap it up.`,
   ru: (child: string, code: string) =>
     `Дочерняя сессия ${child} прервалась из-за ${code} и больше не может быть продолжена напрямую. Проверь её состояние и продолжи или заверши.`,
+  ja: (child: string, code: string) =>
+    `サブエージェントのセッション ${child} は ${code} で中断され、直接は再開できなくなりました。状態を確認してから、続けるか締めくくってください。`,
 } as const satisfies Record<AutoContinueLocale, (child: string, code: string) => string>;
 
 /** Host service key for goals (0.2.x); older hosts simply do not register it. */
@@ -216,7 +234,34 @@ const CHILD_CAUSE_COPY = {
     'max-tokens': 'достигнут лимит вывода',
     error: 'повторяемая ошибка',
   },
+  ja: {
+    'open-turn': 'ターン開始後に中断',
+    disposed: 'ホストがエージェントを破棄',
+    interrupted: 'クラッシュ復旧で終了',
+    'max-tokens': '出力上限に到達',
+    error: '再試行可能なエラー',
+  },
 } as const satisfies Record<AutoContinueLocale, Record<ChildInterruptCause, string>>;
+
+/** Header and closing line of the restart wake-up that lists interrupted children, keyed by UI locale. */
+const CHILD_RESUME_COPY = {
+  zh: {
+    header: '重启时你开的以下子代理 / 团队成员会话被打断, 没有跑完。请逐个检查, 按需要继续或收尾:',
+    tail: '要继续的用 send_message / subagent 重新拉起对应会话(重启后它们并未加载); 已完成或不再需要的, 说明结论即可。',
+  },
+  en: {
+    header: 'These child sessions you started (subagent / team member) were interrupted by a restart and did not finish. Check each one and either continue it or wrap it up:',
+    tail: 'Use send_message (or subagent) to bring back the ones that should continue — they are not loaded after the restart; for finished or abandoned ones, just state the conclusion.',
+  },
+  ru: {
+    header: 'Эти дочерние сессии, которые ты запустил (субагент / участник команды), были прерваны перезапуском и не завершились. Проверь каждую и продолжи её или заверши:',
+    tail: 'Те, что нужно продолжить, верни через send_message (или subagent) — после перезапуска они не загружены; для завершённых или ненужных просто подведи итог.',
+  },
+  ja: {
+    header: 'あなたが起動した次の子セッション(サブエージェント / チームメンバー)は再起動で中断され、終わっていません。1 つずつ確認し、続けるか締めくくってください:',
+    tail: '続けるものは send_message(または subagent)で呼び戻してください。再起動後は読み込まれていません。完了したものや不要になったものは、結論を述べるだけで構いません。',
+  },
+} as const satisfies Record<AutoContinueLocale, { header: string; tail: string }>;
 
 /** Structural view of `ctx.goals`; declared locally because devDeps target an older host. */
 interface GoalRefLike {
@@ -2910,12 +2955,7 @@ export class AutoContinueRunner {
       const cause = CHILD_CAUSE_COPY[config.locale][child.cause];
       return `- ${child.id} ${label}${preset} — ${cause}`;
     });
-    const header = config.locale === 'zh'
-      ? '重启时你开的以下子代理 / 团队成员会话被打断, 没有跑完。请逐个检查, 按需要继续或收尾:'
-      : 'These child sessions you started (subagent / team member) were interrupted by a restart and did not finish. Check each one and either continue it or wrap it up:';
-    const tail = config.locale === 'zh'
-      ? '要继续的用 send_message / subagent 重新拉起对应会话(重启后它们并未加载); 已完成或不再需要的, 说明结论即可。'
-      : 'Use send_message (or subagent) to bring back the ones that should continue — they are not loaded after the restart; for finished or abandoned ones, just state the conclusion.';
+    const { header, tail } = CHILD_RESUME_COPY[config.locale];
     return [header, ...lines, tail].join('\n');
   }
 
