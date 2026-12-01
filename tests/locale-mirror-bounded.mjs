@@ -279,6 +279,7 @@ for (const [active, target] of [
   ['fr', 'en'], ['en-US', 'en'], ['zhang', 'en'],
   ['zh', 'zh'], ['zh-CN', 'zh'], ['zh-TW', 'zh'], ['ZH-hant-TW', 'zh'],
   ['ru', 'ru'], ['ru-RU', 'ru'], ['RU', 'ru'],
+  ['ja', 'ja'], ['ja-JP', 'ja'], ['JA', 'ja'], ['jam', 'en'],
 ]) {
   const world = makeWorld(target === 'en' ? 'zh' : 'en');
   const page = openClient(loadBundle(), world, active);
@@ -292,7 +293,7 @@ for (const [active, target] of [
     host.start();
     host.emit(agent, turnEnd(1, 'max-tokens'));
     await new Promise(resolve => setTimeout(resolve, 30));
-    const expectedPrompt = target === 'zh' ? '继续' : target === 'ru' ? 'Продолжай' : 'Continue';
+    const expectedPrompt = target === 'zh' ? '继续' : target === 'ru' ? 'Продолжай' : target === 'ja' ? '続けて' : 'Continue';
     assert.equal(agent.followups[0]?.content[0]?.text, expectedPrompt, `host locale ${active}`);
   } finally { host.dispose(); }
 }

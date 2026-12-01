@@ -177,3 +177,5 @@ export type SettingsCardKey = keyof typeof zh;
 export declare const en: Record<SettingsCardKey, string>;
 /** Russian dictionary, checked complete against the zh key set. */
 export declare const ru: Record<SettingsCardKey, string>;
+/** Japanese dictionary, checked complete against the zh key set. */
+export declare const ja: Record<SettingsCardKey, string>;

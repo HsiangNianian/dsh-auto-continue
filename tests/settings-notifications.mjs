@@ -153,6 +153,8 @@ for (const [locale, title] of [
   ['ru', 'Настройки авто-продолжения'],
   ['ru-RU', 'Настройки авто-продолжения'],
   ['zh-TW', '自动继续设置'],
+  ['ja', '自動続行の設定'],
+  ['ja-JP', '自動続行の設定'],
 ]) {
   test(`save notification follows the locale fallback: ${locale}`, async t => {
     const f = fixture(t, { locale });

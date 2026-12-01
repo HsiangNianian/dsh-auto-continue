@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.zh.md">中文</a> · <a href="README.ru.md">Русский</a> · <a href="CHANGELOG.md">Changelog</a>
+  <b>English</b> · <a href="README.zh.md">中文</a> · <a href="README.ru.md">Русский</a> · <a href="README.ja.md">日本語</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ## Contents
@@ -279,7 +279,7 @@ Keep the marker distinctive. A plain word like `done` or `完了` will trip on o
 
 All default to `''`, which means the built-in text. Continue texts accept `{code}`, `{message}`, `{status}`, `{tool}`, `{turn}`, `{errorCount}` and `{elapsed}`; for example `Continue ({tool}: {code})` becomes `Continue (git push: UPSTREAM)`. Guard texts and the loop text accept `{tool}`, and `guardDoneText` also `{result}` (a short excerpt of the tool output).
 
-Built-in texts exist in English, Chinese and Russian. They follow the DSH language: `zh` and `zh-*` use Chinese, `ru` and `ru-*` use Russian, every other locale uses English. Your own non-empty text is never replaced when the language changes.
+Built-in texts exist in English, Chinese, Russian and Japanese. They follow the DSH language: `zh` and `zh-*` use Chinese, `ru` and `ru-*` use Russian, `ja` and `ja-*` use Japanese, every other locale uses English. Your own non-empty text is never replaced when the language changes.
 
 <details>
 <summary>Built-in English texts</summary>

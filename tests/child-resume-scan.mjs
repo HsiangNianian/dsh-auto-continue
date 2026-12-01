@@ -170,6 +170,28 @@ test('① an interrupted child wakes its cleanly finished root, with the child i
   match(text, 'audit docs', '① wake text carries the child title when the host recorded one');
 });
 
+test('①-a the wake-up is written in one language for every locale', async (t) => {
+  const expected = {
+    en: ['These child sessions you started', 'turn cut off after start', 'they are not loaded after the restart'],
+    ru: ['Эти дочерние сессии', 'ход прерван после начала', 'после перезапуска они не загружены'],
+    ja: ['あなたが起動した次の子セッション', 'ターン開始後に中断', '再起動後は読み込まれていません'],
+  };
+  for (const [locale, [header, cause, tail]] of Object.entries(expected)) {
+    await t.test(locale, async (st) => {
+      const { tick, textOf, parent } = childSweep(st, {
+        rootEvents: cleanRoot(),
+        children: [{ id: CHILD, events: [turnStart(1)] }],
+        config: { resumeInterruptedChildren: true, locale },
+      });
+      await tick();
+      const text = textOf(parent.followups[0]);
+      match(text, header, `①-a ${locale} header`);
+      match(text, cause, `①-a ${locale} cause`);
+      match(text, tail, `①-a ${locale} closing line`);
+    });
+  }
+});
+
 // ---------- ①-b stale child interruption => no wake ----------
 
 test('①-b a child interrupted long before this restart never wakes its root', async (t) => {

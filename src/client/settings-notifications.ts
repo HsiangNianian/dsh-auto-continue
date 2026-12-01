@@ -1,4 +1,4 @@
-import { en, ru, zh, type SettingsCardKey } from './locales.ts';
+import { en, ja, ru, zh, type SettingsCardKey } from './locales.ts';
 import { resolveLocale } from '../shared/core.ts';
 
 type Permission = NotificationPermission | 'unsupported' | 'failed';
@@ -32,7 +32,7 @@ export function showSettingsNotification(notice: SettingsNotice, locale: string,
   }
   try {
     const resolved = resolveLocale(locale);
-    const copy = resolved === 'zh' ? zh : resolved === 'ru' ? ru : en;
+    const copy = resolved === 'zh' ? zh : resolved === 'ru' ? ru : resolved === 'ja' ? ja : en;
     const notification = new Notification(copy['notification.title'], { body: copy[message] });
     notification.onclick = () => {
       try { globalThis.focus?.(); } catch { /* Focusing is best effort. */ }
