@@ -14,7 +14,7 @@ declare module '@deepseek-ai/dsh-llm' {
     }
 }
 /** Supported UI/config locales; missing and unsupported values use English. */
-export type AutoContinueLocale = 'en' | 'zh' | 'ru';
+export type AutoContinueLocale = 'en' | 'zh' | 'ru' | 'ja';
 export declare function resolveLocale(locale: unknown): AutoContinueLocale;
 export type SessionMode = 'default' | 'off' | 'recover' | 'loop';
 export interface SessionPolicy {
@@ -61,6 +61,17 @@ export declare const LOCALIZED_TEXT_DEFAULTS: {
         readonly guardPendingText: "(Предыдущий инструмент «{tool}», возможно, не завершился. Проверь его состояние перед продолжением и не запускай его повторно.)";
         readonly guardDoneText: "(Предыдущий инструмент «{tool}» завершился успешно. Результат: {result}; не запускай его повторно, продолжай с этого места.)";
         readonly loopText: "(Похоже, ты застрял в цикле. Перестань повторять последнее действие и продолжай другим способом.)";
+    };
+    readonly ja: {
+        readonly continueText: "続けて";
+        readonly continueTextMaxTokens: "続けて";
+        readonly continueTextSilent: "続けて。前のターンは内部の推論だけで終わり、返信もツール呼び出しもなかったため、ユーザーには何も表示されていません。ターンは必ずツール呼び出しか目に見える返信で終えてください。";
+        readonly continueTextLoop: "続けて";
+        readonly continueTextInterrupted: "続けて。前のターンの実行中にホストが再起動しました。再起動時に未完了だったツール呼び出しは「結果不明」として記録されています。中断したところから再開し、副作用のある操作をやり直す前に外部の状態を確認してください。";
+        readonly continueTextQuestion: "これはホストの再起動後にプラグインが自動で送ったメッセージで、ユーザーの返答ではありません。あなたがユーザーにした質問は再起動で中断され、まだ答えがありません。同じ質問をもう一度して、答えを待ってください。ユーザーの代わりに決めないでください。";
+        readonly guardPendingText: "(前のツール「{tool}」は完了していない可能性があります。続ける前に状態を確認し、再実行しないでください)";
+        readonly guardDoneText: "(前のツール「{tool}」は正常に完了しました。結果: {result}。再実行せず、そこから続けてください)";
+        readonly loopText: "(ループに陥っている可能性があります。直前の動作を繰り返すのをやめ、別の方法で続けてください)";
     };
 };
 /** The `auto-continue` settings section (all fields optional on the wire; the host schema carries defaults). */

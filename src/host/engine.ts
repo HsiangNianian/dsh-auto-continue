@@ -102,6 +102,22 @@ const NOTICE_COPY = {
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: остановлено после ${count} автономных раундов; отправьте сообщение или включите цикл снова, чтобы продолжить`,
   },
+  ja: {
+    notContinuedTitle: 'dsh-auto-continue: セッションのエラーを確認してください',
+    permanentErrorBody: (sessionId: SessionId, summary: string) =>
+      `${sessionId}: ${summary}。このエラーを解決してから続けてください。`,
+    resumeAction: '今すぐ再開',
+    pauseAction: 'このセッションを 1 時間一時停止',
+    continuedTitle: 'dsh-auto-continue: 続行メッセージを送信しました',
+    continuedBody: (sessionId: SessionId, text: string, count: number) =>
+      `${sessionId}: 「${text}」を送信しました(連続試行 ${count} 回)`,
+    stoppedTitle: 'dsh-auto-continue: 再試行の上限に達しました',
+    stoppedBody: (sessionId: SessionId, count: number) =>
+      `${sessionId}: 復旧を ${count} 回連続で試みました。会話を確認してから続けてください。`,
+    loopCapTitle: 'dsh-auto-continue: 自律ループの上限に達しました',
+    loopCapBody: (sessionId: SessionId, count: number) =>
+      `${sessionId}: 自律ループを ${count} ラウンド実行して停止しました。続けるにはメッセージを送るか、ループをもう一度オンにしてください`,
+  },
 } as const satisfies Record<AutoContinueLocale, Record<string, unknown>>;
 
 /** Durable cancel identity reserved for this plugin's loop guard. */
@@ -186,6 +202,8 @@ const HANDOFF_COPY = {
     `Child session ${child} was interrupted by ${code} and can no longer be resumed directly. Check its state, then continue it or wrap it up.`,
   ru: (child: string, code: string) =>
     `Дочерняя сессия ${child} прервалась из-за ${code} и больше не может быть продолжена напрямую. Проверь её состояние и продолжи или заверши.`,
+  ja: (child: string, code: string) =>
+    `サブエージェントのセッション ${child} は ${code} で中断され、直接は再開できなくなりました。状態を確認してから、続けるか締めくくってください。`,
 } as const satisfies Record<AutoContinueLocale, (child: string, code: string) => string>;
 
 /** Host service key for goals (0.2.x); older hosts simply do not register it. */
@@ -215,6 +233,13 @@ const CHILD_CAUSE_COPY = {
     interrupted: 'закрыт восстановлением после сбоя',
     'max-tokens': 'достигнут лимит вывода',
     error: 'повторяемая ошибка',
+  },
+  ja: {
+    'open-turn': 'ターン開始後に中断',
+    disposed: 'ホストがエージェントを破棄',
+    interrupted: 'クラッシュ復旧で終了',
+    'max-tokens': '出力上限に到達',
+    error: '再試行可能なエラー',
   },
 } as const satisfies Record<AutoContinueLocale, Record<ChildInterruptCause, string>>;
 

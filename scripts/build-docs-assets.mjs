@@ -45,6 +45,11 @@ const BANNER_COPY = {
     tagline: 'Возвращает прерванные сессии к работе.',
     compact: 'Прервалось? Продолжаем.',
   },
+  ja: {
+    desc: 'HsiangNianian による DeepSeek Harness プラグイン。中断されたセッションを、あなたのペースで再開します。',
+    tagline: '中断されたセッションを、あなたのペースで再開。',
+    compact: '中断しても、そのまま続けよう。',
+  },
 };
 
 function banner(lang, themeName) {
@@ -88,7 +93,7 @@ function banner(lang, themeName) {
 </svg>`;
 }
 
-for (const lang of ['en', 'zh', 'ru']) {
+for (const lang of ['en', 'zh', 'ru', 'ja']) {
   const suffix = lang === 'en' ? '' : `-${lang}`;
   write(`banner${suffix}.svg`, banner(lang, 'light'));
   write(`banner${suffix}-dark.svg`, banner(lang, 'dark'));
