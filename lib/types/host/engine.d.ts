@@ -16,6 +16,13 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import { type AutoContinueConfig, type DayStats, type RecoveryAttempt, type SessionMode, type NotifyAction } from '../shared/core.ts';
 import { type ConnectivityProbe } from './connectivity.ts';
+/**
+ * The completion marker counts only when the model writes it as a line of its
+ * own, outside a fenced code block. Content the agent reads could otherwise be
+ * echoed back verbatim — a quoted marker in prose or in a fenced snippet must
+ * not be able to end the loop before the work is done.
+ */
+export declare function stopMarkerReported(text: string, marker: string): boolean;
 /** 通知桥事件: host 引擎产生, browser 侧订阅展示(Notification / 动作按钮)。 */
 export interface HostNotice {
     /** 稳定标识(供 browser 去重)。 */

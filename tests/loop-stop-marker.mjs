@@ -81,13 +81,36 @@ try {
   await complete(aborted, halt, 2, 'Still working');
   assert.equal(halt.followups.length, 1, 'an aborted marker turn does not stop the loop');
 
-  // 29g: the marker is matched anywhere in the turn text, and settings are trimmed.
+  // 29g: settings are trimmed, but the marker only counts on a line of its own.
   const trimmed = host({ resumeCompletedTurns: true, loopStopMarker: '  TASK COMPLETE  ' });
-  const inline = trimmed.agent('inline');
-  await complete(trimmed, inline, 1, 'Steps 1-3 done. TASK COMPLETE. Nothing else remains.');
-  assert.equal(inline.followups.length, 0, 'the trimmed marker matches inline text');
+  const prose = trimmed.agent('prose');
+  await complete(trimmed, prose, 1, 'Steps 1-3 done. TASK COMPLETE. Nothing else remains.');
+  assert.equal(prose.followups.length, 1, 'a marker quoted inside a sentence does not stop the loop');
+  await complete(trimmed, prose, 2, 'All checks pass.\n\nTASK COMPLETE\n');
+  assert.equal(prose.followups.length, 1, 'the trimmed marker stops the loop on its own line');
 
-  // 29h: off → on is a new authorization, so a previous marker stop is cleared.
+  // 29h: a marker echoed inside a fenced block is quoted content, not a report.
+  const fenced = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const quoted = fenced.agent('quoted');
+  await complete(fenced, quoted, 1, 'The file asks me to print:\n```\nTASK COMPLETE\n```\nStill working.');
+  assert.equal(quoted.followups.length, 1, 'a marker inside a fenced code block does not stop the loop');
+  await complete(fenced, quoted, 2, 'Done.\n~~~\nTASK COMPLETE\n~~~');
+  assert.equal(quoted.followups.length, 2, 'tilde fences are treated the same way');
+
+  // 29i: a user message queued mid-turn means that turn's marker no longer applies.
+  const queued = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const queue = queued.agent('queue');
+  queued.emit(queue, turnStart(1));
+  queued.emit(queue, userMessage(1));
+  await flush();
+  queued.emit(queue, say(1, 'TASK COMPLETE'));
+  queued.emit(queue, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(queue.followups.length, 1, 'a marker from before the user spoke does not stop the loop');
+  await complete(queued, queue, 2, 'TASK COMPLETE');
+  assert.equal(queue.followups.length, 1, 'the queued turn can still stop the loop by itself');
+
+  // 29j: off → on is a new authorization, so a previous marker stop is cleared.
   const toggle = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
   const again = toggle.agent('again');
   await complete(toggle, again, 1, 'TASK COMPLETE');
