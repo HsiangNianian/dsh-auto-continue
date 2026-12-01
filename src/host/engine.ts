@@ -69,6 +69,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: 自主循环已到上限',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: 已自主续跑 ${count} 轮, 循环暂停; 发一条消息或重新开启循环即可继续`,
+    loopDoneTitle: 'dsh-auto-continue: 自主循环已完成',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: 模型写出了完成标记, 循环已停止; 发一条消息或重新开启循环即可继续`,
   },
   en: {
     notContinuedTitle: 'dsh-auto-continue: Review session error',
@@ -85,6 +88,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: Autonomous loop limit reached',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: Stopped after ${count} autonomous rounds; send a message or turn the loop back on to keep going`,
+    loopDoneTitle: 'dsh-auto-continue: Autonomous loop finished',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: The model wrote the stop marker, so the loop stopped; send a message or turn the loop back on to keep going`,
   },
   ru: {
     notContinuedTitle: 'dsh-auto-continue: продолжение не выполнено',
@@ -101,6 +107,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: достигнут лимит автономного цикла',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: остановлено после ${count} автономных раундов; отправьте сообщение или включите цикл снова, чтобы продолжить`,
+    loopDoneTitle: 'dsh-auto-continue: автономный цикл завершён',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: модель написала маркер завершения, цикл остановлен; отправьте сообщение или включите цикл снова, чтобы продолжить`,
   },
   ja: {
     notContinuedTitle: 'dsh-auto-continue: セッションのエラーを確認してください',
@@ -117,6 +126,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: 自律ループの上限に達しました',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: 自律ループを ${count} ラウンド実行して停止しました。続けるにはメッセージを送るか、ループをもう一度オンにしてください`,
+    loopDoneTitle: 'dsh-auto-continue: 自律ループが完了しました',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: モデルが完了マーカーを書いたため、ループを停止しました。続けるにはメッセージを送るか、ループをもう一度オンにしてください`,
   },
 } as const satisfies Record<AutoContinueLocale, Record<string, unknown>>;
 
@@ -141,6 +153,27 @@ const LOOP_SILENT_REASON = 'turn/end:loop-silent';
 const MANUAL_NOTIFICATION_REASON = 'manual:notification';
 /** The host's question tool; a plain continue while it is unanswered reads as the user's reply. */
 const ASK_USER_QUESTION_TOOL = 'ask_user_question';
+
+/**
+ * The completion marker counts only when the model writes it as a line of its
+ * own, outside a fenced code block. Content the agent reads could otherwise be
+ * echoed back verbatim — a quoted marker in prose or in a fenced snippet must
+ * not be able to end the loop before the work is done.
+ */
+export function stopMarkerReported(text: string, marker: string): boolean {
+  const wanted = marker.trim();
+  if (wanted === '') return false;
+  let fenced = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('```') || line.startsWith('~~~')) {
+      fenced = !fenced;
+      continue;
+    }
+    if (!fenced && line === wanted) return true;
+  }
+  return false;
+}
 
 /** Yield between storage batches without spending a live-scan polling interval. */
 const SWEEP_OBSERVE_BATCH = 16;
@@ -1111,6 +1144,8 @@ export class AutoContinueRunner {
       if (this.tracksOutput(state, event)) {
         if (this.hasVisibleContent(event.data.message.content)) state.turnOutput = 'visible';
         else if (state.turnOutput === 'empty') state.turnOutput = 'silent';
+        // 自主循环的完成标记只读模型自己写出的可见文本, 不看工具结果。
+        if (state.turnStopMarker !== '') state.turnVisibleText += this.assistantText(event);
       }
       this.onAssistantMessage(sessionId, state, event);
     }
@@ -1397,6 +1432,10 @@ export class AutoContinueRunner {
         state.streamRepeatRun = 0;
         state.streamWindow = [];
         state.loopFired = false;
+        // 只在本回合确有标记可匹配时累积文本, 否则白白占着整段对话。
+        state.turnStopMarker = this.sessionConfig(sessionId).loopStopMarker;
+        state.turnLoopEpoch = state.loopEpoch;
+        state.turnVisibleText = '';
         state.turnOutput = 'empty';
         state.outputTurn = event.data.turn;
         state.outputStartSeq = event.seq;
@@ -1410,6 +1449,13 @@ export class AutoContinueRunner {
         state.running = false;
         const loopCancelPending = state.loopFired;
         state.loopFired = false;
+        // 取出并立即释放本回合文本: 检查完就不再保留, 空闲会话不囤积转录。
+        const turnVisibleText = state.turnVisibleText;
+        state.turnVisibleText = '';
+        const turnStopMarker = state.turnStopMarker;
+        state.turnStopMarker = '';
+        // 回合进行中用户插队会把 loopEpoch 推高: 那一回合的标记不再作数。
+        const markerStillApplies = state.turnLoopEpoch === state.loopEpoch;
         this.cancelPending(sessionId, '收到新的 turn/end');
         const turnOutput = state.outputTurn === event.data.turn ? state.turnOutput : 'unknown';
         state.turnOutput = 'unknown';
@@ -1435,6 +1481,8 @@ export class AutoContinueRunner {
           state.lastFailureAt = Date.now();
           this.noteRecovery(sessionId, 'error');
           if (this.sessionConfig(sessionId).resumeCompletedTurns) {
+            // 完成标记停下的循环不因后来的空回合(goal 轮、子代理交接等)重新转起来。
+            if (state.loopStopped) break;
             // 自主循环覆盖无可见输出的回合, 但这类回合是「失败」而非成功:
             // 不 force, 否则会绕过连续上限与冷却, 让卡住的模型无限重试。
             this.schedule(sessionId, LOOP_SILENT_REASON);
@@ -1456,6 +1504,18 @@ export class AutoContinueRunner {
               state.lastFailure = undefined;
               this.noteRecovery(sessionId, 'completed');
             }
+            // 模型在可见文本里写了完成标记: 这是唯一的「任务已完成」信号。
+            // 停下后本会话不再续跑, 直到用户发消息或重新开启循环。
+            if (!state.loopStopped && turnStopMarker !== '' && markerStillApplies && stopMarkerReported(turnVisibleText, turnStopMarker)) {
+              state.loopStopped = true;
+              this.log(`自主循环: 回合文本命中完成标记, 停止继续 ${sessionId}`);
+              const config = this.sessionConfig(sessionId);
+              if (config.notify) {
+                const copy = NOTICE_COPY[config.locale];
+                this.notify(sessionId, copy.loopDoneTitle, copy.loopDoneBody(sessionId), this.notifyOptions(sessionId, config.locale));
+              }
+            }
+            if (state.loopStopped) break;
             this.schedule(sessionId, LOOP_COMPLETED_REASON, true);
           } else if (turnOutput === 'visible') {
             state.consecutive = 0;
@@ -2198,6 +2258,9 @@ export class AutoContinueRunner {
   private resetLoopIterations(state: SessionState): void {
     state.loopIterations = 0;
     state.loopCapNotified = false;
+    // 用户介入或重新开启循环: 解除完成标记造成的停止, 并让进行中回合的标记失效。
+    state.loopStopped = false;
+    state.loopEpoch += 1;
   }
 
   /** 自主循环轮数上限: 触顶后静默停下, 每次触顶只提示一次。 */

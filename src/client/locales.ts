@@ -73,6 +73,8 @@ export const zh = {
   'field.offlineCheckMsHint': '挂起期间多久重新检测一次网络，最小 1000。',
   'field.loopMaxIterations': '自主循环轮数上限',
   'field.loopMaxIterationsHint': '每个会话自主续跑的最多轮数，0 为不限制。到达上限后停下并提示一次；你发消息或重新开启循环后重新计数。',
+  'field.loopStopMarker': '自主循环完成标记',
+  'field.loopStopMarkerHint': '完成回合把这段文字单独写成一行时停止自主循环（留空则从不停止）。夹在句子里或代码块中的引用不算；模型按继续文本的要求在完成时原样写出该标记。',
   'field.continueTextLoop': '自主循环的继续文本',
   'field.continueTextLoopHint': '自主循环每次续跑时发送的文本。',
   'default.continueTextLoop': LOCALIZED_TEXT_DEFAULTS.zh.continueTextLoop,
@@ -248,6 +250,8 @@ export const en: Record<SettingsCardKey, string> = {
   'field.offlineCheckMsHint': 'How often a held retry checks the network again. Minimum 1000.',
   'field.loopMaxIterations': 'Autonomous loop round limit',
   'field.loopMaxIterationsHint': 'Maximum autonomous rounds per session; 0 means no limit. When reached, the loop stops and tells you once; sending a message or turning the loop back on starts the count over.',
+  'field.loopStopMarker': 'Autonomous loop stop marker',
+  'field.loopStopMarkerHint': "Stop the autonomous loop when a completed turn writes this literal on a line of its own (empty never stops). A marker that is only quoted — mid-sentence or inside a fenced code block — does not count. The model writes the marker verbatim when it considers the task done, as the continue text instructs.",
   'field.continueTextLoop': 'Continue text (autonomous loop)',
   'field.continueTextLoopHint': 'Text sent on each autonomous-loop continuation.',
   'default.continueTextLoop': LOCALIZED_TEXT_DEFAULTS.en.continueTextLoop,
@@ -522,6 +526,8 @@ export const ru: Record<SettingsCardKey, string> = {
   'field.offlineCheckMsHint': 'Как часто отложенный повтор снова проверяет сеть. Минимум 1000.',
   'field.loopMaxIterations': 'Лимит раундов автономного цикла',
   'field.loopMaxIterationsHint': 'Максимум автономных раундов на сессию; 0 — без лимита. По достижении цикл останавливается и сообщает об этом один раз; отправка сообщения или повторное включение цикла начинают счёт заново.',
+  'field.loopStopMarker': 'Маркер завершения автономного цикла',
+  'field.loopStopMarkerHint': 'Останавливает автономный цикл, если завершённый ход написал эту строку отдельной строкой (пусто — не останавливать). Маркер, который только цитируется — внутри предложения или блока кода — не считается. Модель пишет маркер дословно, когда считает задачу выполненной, как требует текст продолжения.',
 };
 
 /** Japanese dictionary, checked complete against the zh key set. */
@@ -592,6 +598,8 @@ export const ja: Record<SettingsCardKey, string> = {
   'field.offlineCheckMsHint': '保留中の再試行がネットワークを確認し直す間隔です。最小 1000。',
   'field.loopMaxIterations': '自律ループのラウンド上限',
   'field.loopMaxIterationsHint': 'セッションごとの自律ラウンドの最大数です。0 は無制限です。上限に達するとループが止まり、一度だけ通知します。メッセージを送るかループをもう一度オンにすると、数え直します。',
+  'field.loopStopMarker': '自律ループの完了マーカー',
+  'field.loopStopMarkerHint': '完了したターンがこの文字列を単独の行に書いたら、自律ループを止めます(空欄なら止めません)。文中やコードブロック内で引用されただけのマーカーは数えません。モデルは、続行テキストの指示に従って、作業が終わったと判断したときにマーカーをそのまま書きます。',
   'field.continueTextLoop': '続行テキスト(自律ループ)',
   'field.continueTextLoopHint': '自律ループで続行するたびに送るテキストです。',
   'default.continueTextLoop': LOCALIZED_TEXT_DEFAULTS.ja.continueTextLoop,

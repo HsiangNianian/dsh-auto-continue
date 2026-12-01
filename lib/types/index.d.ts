@@ -101,6 +101,8 @@ export declare const AutoContinueSchema: z<Schemastery.ObjectS<{
     offlineCheckMs: z<number, number>;
     /** Autonomous-loop round cap per session; 0 means unlimited. */
     loopMaxIterations: z<number, number>;
+    /** Stop the autonomous loop when a completed turn's visible text contains this marker (empty = never). */
+    loopStopMarker: z<string, string>;
 }>, Schemastery.ObjectT<{
     /** Active browser/UI locale mirrored by the client. */
     locale: z<string, string>;
@@ -186,6 +188,8 @@ export declare const AutoContinueSchema: z<Schemastery.ObjectS<{
     offlineCheckMs: z<number, number>;
     /** Autonomous-loop round cap per session; 0 means unlimited. */
     loopMaxIterations: z<number, number>;
+    /** Stop the autonomous loop when a completed turn's visible text contains this marker (empty = never). */
+    loopStopMarker: z<string, string>;
 }>>;
 /** Loader config is a live reference on DSH 0.1.7, and a plain object on older hosts. */
 export type AutoContinueEntryConfig = EntrySettings | LiveEntrySettings;
@@ -274,6 +278,8 @@ export declare const Config: z<Schemastery.ObjectS<{
     offlineCheckMs: z<number, number>;
     /** Autonomous-loop round cap per session; 0 means unlimited. */
     loopMaxIterations: z<number, number>;
+    /** Stop the autonomous loop when a completed turn's visible text contains this marker (empty = never). */
+    loopStopMarker: z<string, string>;
 }>, Schemastery.ObjectT<{
     /** Active browser/UI locale mirrored by the client. */
     locale: z<string, string>;
@@ -359,6 +365,8 @@ export declare const Config: z<Schemastery.ObjectS<{
     offlineCheckMs: z<number, number>;
     /** Autonomous-loop round cap per session; 0 means unlimited. */
     loopMaxIterations: z<number, number>;
+    /** Stop the autonomous loop when a completed turn's visible text contains this marker (empty = never). */
+    loopStopMarker: z<string, string>;
 }>> | z<AutoContinueSettings, AutoContinueEntryConfig>;
 /**
  * Plugin body: start the single-instance engine and serve the status bridge.

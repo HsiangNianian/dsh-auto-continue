@@ -195,6 +195,8 @@ export interface AutoContinueSettings {
   offlineCheckMs?: number;
   /** Autonomous-loop round cap per session; 0 means unlimited. Resets when the user sends a message or turns the loop back on. */
   loopMaxIterations?: number;
+  /** Autonomous-loop stop marker: a completed turn whose visible text contains this literal stops the loop instead of continuing. Empty disables the check. */
+  loopStopMarker?: string;
 }
 
 /** Fully resolved configuration (built-in defaults + user overrides). */
@@ -237,6 +239,7 @@ export const DEFAULT_CONFIG: AutoContinueConfig = {
   pauseWhenOffline: true,
   offlineCheckMs: 15000,
   loopMaxIterations: 0,
+  loopStopMarker: '',
 };
 
 function numberOr(value: unknown, fallback: number): number {
@@ -337,6 +340,10 @@ export function resolveConfig(section: AutoContinueSettings | undefined): AutoCo
     pauseWhenOffline: booleanOr(value.pauseWhenOffline, DEFAULT_CONFIG.pauseWhenOffline),
     offlineCheckMs: Math.max(1000, numberOr(value.offlineCheckMs, DEFAULT_CONFIG.offlineCheckMs)),
     loopMaxIterations: Math.floor(numberOr(value.loopMaxIterations, DEFAULT_CONFIG.loopMaxIterations)),
+    loopStopMarker:
+      typeof value.loopStopMarker === 'string'
+        ? value.loopStopMarker.trim()
+        : DEFAULT_CONFIG.loopStopMarker,
   };
 }
 
@@ -1041,6 +1048,22 @@ export interface SessionState {
   loopCapNotified: boolean;
   /** 上次观察到的循环开关; 由关到开时清零轮数。 */
   loopEnabled: boolean | undefined;
+  /**
+   * 本回合可见的模型文本, 用于自主循环的完成标记检测。只有本回合开始时尚有
+   * 标记可匹配时才累积; 回合结束检查后立刻清空, 空闲会话不会囤积文本。
+   */
+  turnVisibleText: string;
+  /** 本回合开始时生效的完成标记(空串 = 未配置, 不累积文本)。 */
+  turnStopMarker: string;
+  /** 本会话的自主循环已被完成标记停下(用户发消息或重新开启循环后解除)。 */
+  loopStopped: boolean;
+  /**
+   * 用户介入的代数。用户在回合进行中排队新消息会加一, 使该回合结束时的完成
+   * 标记失效——否则排队回合跑完后循环会莫名其妙地停下。
+   */
+  loopEpoch: number;
+  /** 本回合开始时的 loopEpoch, 用来判定标记是否仍属于当前上下文。 */
+  turnLoopEpoch: number;
 }
 
 export const freshState = (): SessionState => ({
@@ -1076,6 +1099,11 @@ export const freshState = (): SessionState => ({
   loopIterations: 0,
   loopCapNotified: false,
   loopEnabled: undefined,
+  turnVisibleText: '',
+  turnStopMarker: '',
+  loopStopped: false,
+  loopEpoch: 0,
+  turnLoopEpoch: 0,
 });
 
 

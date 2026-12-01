@@ -118,6 +118,8 @@ const settingsFields = {
   offlineCheckMs: z.natural().min(1000).default(15000),
   /** Autonomous-loop round cap per session; 0 means unlimited. */
   loopMaxIterations: z.natural().default(0),
+  /** Stop the autonomous loop when a completed turn's visible text contains this marker (empty = never). */
+  loopStopMarker: z.string().default(''),
 };
 export const AutoContinueSchema = z.object(settingsFields);
 

@@ -199,6 +199,7 @@ Settings are stored in the `auto-continue` entry of the active profile patch, `~
     cooldownMs: 45000
     resumeCompletedTurns: true
     loopMaxIterations: 20
+    loopStopMarker: '<<<TASK COMPLETE>>>'
 ```
 
 Times are in milliseconds. Text fields left empty use the built-in text in the current language.
@@ -214,7 +215,28 @@ Times are in milliseconds. Text fields left empty use the built-in text in the c
 | Resume subagent sessions | `resumeSubagentSessions` | `false` | Resume a failed, cut-off or silent subagent, using its main conversation's mode. When DSH already disposed the child, the engine cold-resumes it from its persisted session through the host subagent service; if the host cannot resume it, the failure is handed to the main conversation instead |
 | Default session mode | `resumeCompletedTurns` | `false` | `false` = Recovery only, `true` = Autonomous loop, for sessions on Follow default |
 | Autonomous loop round limit | `loopMaxIterations` | `0` | Loop rounds per session, `0` = no limit. Resets when you send a message or turn the loop back on |
+| Autonomous loop stop marker | `loopStopMarker` | `''` | Stop the loop when a completed turn reports this literal **on a line of its own**, outside fenced code; `''` = never stop on text. The model has to write it, so pair it with a `continueTextLoop` that tells it when to. See [Stopping a finished loop](#stopping-a-finished-loop) |
 | Browser notifications | `notify` | `false` | Notifications for sends, skips, give-ups and saved settings. The browser asks for permission the first time |
+
+### Stopping a finished loop
+
+Autonomous loop mode continues **every** completed turn, so without a stop signal a finished task keeps talking to itself until `loopMaxIterations` or your Stop. The marker is that signal: a completed turn that writes `loopStopMarker` on a line of its own ends the loop for that session instead of scheduling another round, and you get one notification (with **Notify** on). Later turns with no visible output, such as a goal round, do not start it again. A marker that is only quoted — inside a sentence, or inside a fenced code block — does not count, so text the agent reads and repeats back cannot end the loop before the work is done. Only text the model itself wrote is inspected, so tool output cannot stop the loop either. The stop is not persisted: sending a message or turning the loop back on re-arms it, and a message you queue while a turn is still running keeps the loop alive when that turn ends. The collected text itself is dropped as soon as the turn is checked, so an idle session does not hold on to old transcripts.
+
+The model only writes the marker if you tell it to; the loop continue text is the place:
+
+```yaml
+- id: auto-continue
+  config:
+    resumeCompletedTurns: true
+    loopStopMarker: '<<<TASK COMPLETE>>>'
+    continueTextLoop: >-
+      Review the original goal and the current progress. If work that the goal
+      requires is still unfinished, continue it without asking for confirmation.
+      If the completion conditions are met and verified, write <<<TASK COMPLETE>>>
+      on its own line and stop. Do not add work outside the original scope.
+```
+
+Keep the marker distinctive. A plain word like `done` or `完了` will trip on ordinary prose and end the loop early.
 
 ### Retry strategy
 
