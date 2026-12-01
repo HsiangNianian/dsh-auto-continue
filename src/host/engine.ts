@@ -243,6 +243,26 @@ const CHILD_CAUSE_COPY = {
   },
 } as const satisfies Record<AutoContinueLocale, Record<ChildInterruptCause, string>>;
 
+/** Header and closing line of the restart wake-up that lists interrupted children, keyed by UI locale. */
+const CHILD_RESUME_COPY = {
+  zh: {
+    header: '重启时你开的以下子代理 / 团队成员会话被打断, 没有跑完。请逐个检查, 按需要继续或收尾:',
+    tail: '要继续的用 send_message / subagent 重新拉起对应会话(重启后它们并未加载); 已完成或不再需要的, 说明结论即可。',
+  },
+  en: {
+    header: 'These child sessions you started (subagent / team member) were interrupted by a restart and did not finish. Check each one and either continue it or wrap it up:',
+    tail: 'Use send_message (or subagent) to bring back the ones that should continue — they are not loaded after the restart; for finished or abandoned ones, just state the conclusion.',
+  },
+  ru: {
+    header: 'Эти дочерние сессии, которые ты запустил (субагент / участник команды), были прерваны перезапуском и не завершились. Проверь каждую и продолжи её или заверши:',
+    tail: 'Те, что нужно продолжить, верни через send_message (или subagent) — после перезапуска они не загружены; для завершённых или ненужных просто подведи итог.',
+  },
+  ja: {
+    header: 'あなたが起動した次の子セッション(サブエージェント / チームメンバー)は再起動で中断され、終わっていません。1 つずつ確認し、続けるか締めくくってください:',
+    tail: '続けるものは send_message(または subagent)で呼び戻してください。再起動後は読み込まれていません。完了したものや不要になったものは、結論を述べるだけで構いません。',
+  },
+} as const satisfies Record<AutoContinueLocale, { header: string; tail: string }>;
+
 /** Structural view of `ctx.goals`; declared locally because devDeps target an older host. */
 interface GoalRefLike {
   readonly id: string;
@@ -2935,12 +2955,7 @@ export class AutoContinueRunner {
       const cause = CHILD_CAUSE_COPY[config.locale][child.cause];
       return `- ${child.id} ${label}${preset} — ${cause}`;
     });
-    const header = config.locale === 'zh'
-      ? '重启时你开的以下子代理 / 团队成员会话被打断, 没有跑完。请逐个检查, 按需要继续或收尾:'
-      : 'These child sessions you started (subagent / team member) were interrupted by a restart and did not finish. Check each one and either continue it or wrap it up:';
-    const tail = config.locale === 'zh'
-      ? '要继续的用 send_message / subagent 重新拉起对应会话(重启后它们并未加载); 已完成或不再需要的, 说明结论即可。'
-      : 'Use send_message (or subagent) to bring back the ones that should continue — they are not loaded after the restart; for finished or abandoned ones, just state the conclusion.';
+    const { header, tail } = CHILD_RESUME_COPY[config.locale];
     return [header, ...lines, tail].join('\n');
   }
 

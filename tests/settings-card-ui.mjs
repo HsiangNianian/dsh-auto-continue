@@ -180,6 +180,8 @@ for (const category of ['general', 'recovery', 'startup', 'prompts', 'safety', '
     const html = render(locale);
     assert.match(html, new RegExp(`data-category="${category}"[^>]*aria-selected="true"`));
     assert.ok(html.includes(dictionaries[locale][`category.${category}.title`]));
+    const jaTitles = { general: '一般', recovery: '再試行の方針', startup: '起動時の復旧', prompts: '続行テキスト', safety: '安全対策', status: '状態とログ' };
+    if (locale === 'ja') assert.ok(html.includes(jaTitles[category]), `Japanese ${category} title is translated`);
     if (locale === 'en') visible.push(...[...html.matchAll(/data-field="([^"]+)"/g)].map(match => match[1]));
     if (category === 'recovery') {
       assert.ok(html.includes(dictionaries[locale]['field.retryableErrorPatternsPlaceholder']));
