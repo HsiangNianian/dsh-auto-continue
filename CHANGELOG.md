@@ -1,14 +1,20 @@
 # Changelog
 
-## Unreleased
+## [0.22.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.22.0) — 2026-11-30
 
 ### Added
 
-- **Autonomous loop stop marker** (`loopStopMarker`, default `''`): autonomous loop mode continues every completed turn, so a finished task kept talking to itself until `loopMaxIterations` or a manual stop. With a marker configured, a completed turn that reports it on a line of its own ends the loop for that session instead of scheduling another round, with one notification. Later silent turns (a goal round, a hand-off) do not start it again.
-  - A marker that is merely quoted — mid-sentence, or inside a fenced code block — does not count, so content the agent reads and repeats back cannot stop the loop early; tool output cannot trip it either.
-  - The stop is not persisted: sending a message or turning the loop back on re-arms it, and a message queued while a turn runs keeps the loop alive when that turn ends.
-  - The text collected for the check is dropped as soon as the turn is examined, so idle sessions do not accumulate transcripts. Trimmed literal match on a standalone line; the model writes it because your `continueTextLoop` tells it to.
-  - Settings UI, en / zh / ru docs and a `tests/loop-stop-marker.mjs` case cover it.
+- **Autonomous loop stop marker** (`loopStopMarker`, default `''`): autonomous loop mode continues every completed turn, so a finished task kept talking to itself until `loopMaxIterations` or a manual stop. With a marker set, a completed turn that writes it on a line of its own ends the loop for that session, with one notification. Later silent turns (a goal round, a hand-off) don't start it again ([#98](https://github.com/HsiangNianian/dsh-auto-continue/pull/98), thanks @tonbiattack)
+  - A marker that is only quoted, mid-sentence or inside a fenced code block, doesn't count, so text the agent reads and repeats back can't stop the loop early. Tool output and reasoning can't trip it either.
+  - The stop lives in memory: sending a message or turning the loop back on re-arms it, and a message queued while a turn runs keeps the loop alive when that turn ends.
+  - The model only writes the marker because your `continueTextLoop` tells it to. The README has a ready-made pair.
+- **Japanese** (`ja`, `ja-*`): settings, composer menu, notifications, host notices and the built-in continue, guard and loop texts, plus `README.ja.md` ([#100](https://github.com/HsiangNianian/dsh-auto-continue/pull/100))
+
+### Fixed
+
+- The restart wake-up that lists interrupted child sessions was written in English for Russian sessions, around Russian interruption causes. It now uses the session's language for every locale ([#100](https://github.com/HsiangNianian/dsh-auto-continue/pull/100))
+
+[Upgrade instructions and validation](docs/releases/v0.22.0.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.21.1...v0.22.0)
 
 ## [0.21.1](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.21.1) — 2026-11-26
 
