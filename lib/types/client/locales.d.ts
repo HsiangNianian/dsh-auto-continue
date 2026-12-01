@@ -66,6 +66,8 @@ export declare const zh: {
     'field.offlineCheckMsHint': string;
     'field.loopMaxIterations': string;
     'field.loopMaxIterationsHint': string;
+    'field.loopStopMarker': string;
+    'field.loopStopMarkerHint': string;
     'field.continueTextLoop': string;
     'field.continueTextLoopHint': string;
     'default.continueTextLoop': "继续";

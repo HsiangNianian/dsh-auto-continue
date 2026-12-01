@@ -149,6 +149,8 @@ export interface AutoContinueSettings {
     offlineCheckMs?: number;
     /** Autonomous-loop round cap per session; 0 means unlimited. Resets when the user sends a message or turns the loop back on. */
     loopMaxIterations?: number;
+    /** Autonomous-loop stop marker: a completed turn whose visible text contains this literal stops the loop instead of continuing. Empty disables the check. */
+    loopStopMarker?: string;
 }
 /** Fully resolved configuration (built-in defaults + user overrides). */
 export type AutoContinueConfig = Required<AutoContinueSettings>;
@@ -419,6 +421,10 @@ export interface SessionState {
     loopCapNotified: boolean;
     /** 上次观察到的循环开关; 由关到开时清零轮数。 */
     loopEnabled: boolean | undefined;
+    /** 本回合可见的模型文本, 用于自主循环的完成标记检测。 */
+    turnVisibleText: string;
+    /** 本会话的自主循环已被完成标记停下(用户发消息或重新开启循环后解除)。 */
+    loopStopped: boolean;
 }
 export declare const freshState: () => SessionState;
 export declare const RECOVERY_WINDOW_MS: number;

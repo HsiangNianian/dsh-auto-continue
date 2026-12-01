@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Autonomous loop stop marker** (`loopStopMarker`, default `''`): autonomous loop mode continues every completed turn, so a finished task kept talking to itself until `loopMaxIterations` or a manual stop. With a marker configured, a completed turn whose visible (model-written) text contains it ends the loop for that session instead of scheduling another round. Tool output cannot trip it, the stop is not persisted, and sending a message or turning the loop back on re-arms it. A trimmed literal match; the model writes it because your `continueTextLoop` tells it to. Settings UI, en / zh / ru docs and a `tests/loop-stop-marker.mjs` case cover it.
+
 ## [0.21.1](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.21.1) — 2026-11-26
 
 ### Fixed

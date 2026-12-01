@@ -1066,6 +1066,8 @@ export class AutoContinueRunner {
       if (this.tracksOutput(state, event)) {
         if (this.hasVisibleContent(event.data.message.content)) state.turnOutput = 'visible';
         else if (state.turnOutput === 'empty') state.turnOutput = 'silent';
+        // 自主循环的完成标记只读模型自己写出的可见文本, 不看工具结果。
+        state.turnVisibleText += this.assistantText(event);
       }
       this.onAssistantMessage(sessionId, state, event);
     }
@@ -1352,6 +1354,7 @@ export class AutoContinueRunner {
         state.streamRepeatRun = 0;
         state.streamWindow = [];
         state.loopFired = false;
+        state.turnVisibleText = '';
         state.turnOutput = 'empty';
         state.outputTurn = event.data.turn;
         state.outputStartSeq = event.seq;
@@ -1411,6 +1414,14 @@ export class AutoContinueRunner {
               state.lastFailure = undefined;
               this.noteRecovery(sessionId, 'completed');
             }
+            // 模型在可见文本里写了完成标记: 这是唯一的「任务已完成」信号。
+            // 停下后本会话不再续跑, 直到用户发消息或重新开启循环。
+            const marker = this.sessionConfig(sessionId).loopStopMarker;
+            if (marker !== '' && state.turnVisibleText.includes(marker)) {
+              state.loopStopped = true;
+              this.log(`自主循环: 回合文本命中完成标记, 停止继续 ${sessionId}`);
+            }
+            if (state.loopStopped) break;
             this.schedule(sessionId, LOOP_COMPLETED_REASON, true);
           } else if (turnOutput === 'visible') {
             state.consecutive = 0;
@@ -2153,6 +2164,8 @@ export class AutoContinueRunner {
   private resetLoopIterations(state: SessionState): void {
     state.loopIterations = 0;
     state.loopCapNotified = false;
+    // 用户介入或重新开启循环: 解除完成标记造成的停止。
+    state.loopStopped = false;
   }
 
   /** 自主循环轮数上限: 触顶后静默停下, 每次触顶只提示一次。 */

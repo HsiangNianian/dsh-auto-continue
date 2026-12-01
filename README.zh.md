@@ -199,6 +199,7 @@ dsh plugin --profile web remove dsh-client-auto-continue
     cooldownMs: 45000
     resumeCompletedTurns: true
     loopMaxIterations: 20
+    loopStopMarker: '<<<TASK COMPLETE>>>'
 ```
 
 时间单位均为毫秒。文本类字段留空时使用当前语言的内置文本。
@@ -214,7 +215,27 @@ dsh plugin --profile web remove dsh-client-auto-continue
 | 续跑子代理会话 | `resumeSubagentSessions` | `false` | 子代理失败、被截断或无输出时，按主会话的模式续跑。DSH 已经释放子代理时，引擎通过宿主的 subagent 服务从持久化会话冷恢复它；宿主无法恢复时，改为把失败交给主会话 |
 | 默认会话模式 | `resumeCompletedTurns` | `false` | 用于“跟随默认”的会话：`false` 为仅故障恢复，`true` 为自主循环 |
 | 自主循环轮数上限 | `loopMaxIterations` | `0` | 每个会话的循环轮数，`0` 为不限。你发消息或重新开启循环后重新计数 |
+| 自主循环完成标记 | `loopStopMarker` | `''` | 完成回合的可见文本包含这段文字时停止循环；`''` 表示从不因文本停止。标记由模型自己写出，需要配合 `continueTextLoop` 告诉它何时写。见 [让已完成的循环停下](#让已完成的循环停下) |
 | 浏览器通知 | `notify` | `false` | 发送、跳过、放弃以及设置保存时通知；首次开启时浏览器会请求权限 |
+
+### 让已完成的循环停下
+
+自主循环模式会续跑**每一个**完成回合，所以没有停止信号时，任务做完后它会一直自说自话，直到触达 `loopMaxIterations` 或你手动停止。完成标记就是那个信号：完成回合的可见文本里出现 `loopStopMarker` 时，本会话的循环就此结束，不再安排下一轮。只检查模型自己写出的可见文本，因此工具输出里偶然出现的标记不会误停；停止也不持久化——你发消息或重新开启循环即重新武装，长期会话可以放心使用。
+
+模型只会按你的要求写出标记，位置在自主循环的继续文本里：
+
+```yaml
+- id: auto-continue
+  config:
+    resumeCompletedTurns: true
+    loopStopMarker: '<<<TASK COMPLETE>>>'
+    continueTextLoop: >-
+      先核对最初的目标和当前进度。若目标要求的工作仍未完成，直接继续做，
+      不要向用户确认。若完成条件已经满足并验证过，单独一行写出
+      <<<TASK COMPLETE>>> 然后停止。不要做原始范围之外的功能追加。
+```
+
+标记要有辨识度。像 `done`、`完成` 这样的普通词会被正常叙述触发，导致循环提前结束。
 
 ### 重试策略
 

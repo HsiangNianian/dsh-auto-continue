@@ -97,6 +97,7 @@ export interface AutoContinueSettingsCardState extends CardShell {
   pauseWhenOffline: CardFieldState;
   offlineCheckMs: CardFieldState;
   loopMaxIterations: CardFieldState;
+  loopStopMarker: CardFieldState;
   continueTextLoop: CardFieldState;
   continueTextSilent: CardFieldState;
   continueTextInterrupted: CardFieldState;
@@ -167,6 +168,7 @@ export class AutoContinueSettingsCardController {
       booleanField('pauseWhenOffline'),
       numberField('offlineCheckMs', 1000),
       numberField('loopMaxIterations', 0),
+      textField('loopStopMarker'),
       textField('continueTextLoop'),
       textField('continueTextSilent'),
       textField('continueTextInterrupted'),
@@ -218,6 +220,7 @@ export class AutoContinueSettingsCardController {
       pauseWhenOffline: this.form.field('pauseWhenOffline'),
       offlineCheckMs: this.form.field('offlineCheckMs'),
       loopMaxIterations: this.form.field('loopMaxIterations'),
+      loopStopMarker: this.form.field('loopStopMarker'),
       continueTextLoop: this.form.field('continueTextLoop'),
       continueTextSilent: this.form.field('continueTextSilent'),
       continueTextInterrupted: this.form.field('continueTextInterrupted'),
@@ -331,7 +334,7 @@ export function AutoContinueSettingsPage(props: AutoContinueSettingsCardProps) {
 
 type FieldName = Exclude<keyof AutoContinueSettingsCardState, keyof CardShell | 'enabled' | 'notificationFeedback'>;
 const groups = [
-  { id: 'general', fields: ['paused', 'showComposerToggle', 'usePluginSource', 'resumeSilentTurns', 'resumeSubagentSessions', 'resumeCompletedTurns', 'loopMaxIterations', 'notify'] },
+  { id: 'general', fields: ['paused', 'showComposerToggle', 'usePluginSource', 'resumeSilentTurns', 'resumeSubagentSessions', 'resumeCompletedTurns', 'loopMaxIterations', 'loopStopMarker', 'notify'] },
   { id: 'recovery', fields: ['graceMs', 'cooldownMs', 'maxConsecutive', 'classify', 'retryableErrorPatterns', 'backoffFactor', 'backoffMaxMs', 'pauseWhenOffline', 'offlineCheckMs', 'resumeGoals', 'resumePausedGoals'] },
   { id: 'startup', fields: ['scanOnBoot', 'resumeInterruptedChildren', 'scanLimit', 'freshMs'] },
   { id: 'prompts', fields: ['continueText', 'continueTextMaxTokens', 'continueTextSilent', 'continueTextInterrupted', 'continueTextQuestion', 'continueTextLoop', 'guardPendingText', 'guardDoneText', 'loopText'] },

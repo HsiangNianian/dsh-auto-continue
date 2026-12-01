@@ -1,0 +1,108 @@
+/** Completion marker (loopStopMarker): the autonomous loop continues after every
+ * completed turn until the model writes the marker in its visible text. The stop
+ * is per session and lasts until the user sends a message or re-enables the loop,
+ * so a finished task never keeps the thread spinning. Only model-written visible
+ * text is inspected; reasoning parts and tool output cannot stop the loop. */
+import assert from 'node:assert/strict';
+import { mock } from 'node:test';
+import { makeHost, turnEnd, turnStart } from './host-fixture.mjs';
+
+mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+const flush = async (ms = 20) => {
+  mock.timers.tick(ms);
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
+const hosts = [];
+const host = (options) => {
+  const h = makeHost({ scanOnBoot: false, ...options });
+  hosts.push(h);
+  h.start();
+  return h;
+};
+const message = (turn, content) => ({
+  type: 'assistant/message', seq: turn * 10 - 5, time: Date.now(),
+  data: { turn, step: 1, message: { role: 'assistant', content } },
+});
+const say = (turn, text) => message(turn, [{ type: 'text', text }]);
+const reasoning = (turn, text) => message(turn, [{ type: 'reasoning', text }]);
+const userMessage = (seq) => ({
+  type: 'user/message', seq, time: Date.now(),
+  data: { message: { id: `user-${seq}`, role: 'user', content: [{ type: 'text', text: 'keep going' }] }, source: { kind: 'user' } },
+});
+const complete = async (h, agent, turn, text) => {
+  h.emit(agent, turnStart(turn));
+  if (text !== undefined) h.emit(agent, say(turn, text));
+  h.emit(agent, turnEnd(turn, 'completed'));
+  await flush();
+};
+
+try {
+  // 29a: no marker configured — completed turns keep the loop running.
+  const plain = host({ resumeCompletedTurns: true });
+  const idle = plain.agent('idle');
+  await complete(plain, idle, 1, 'Working on it');
+  assert.equal(idle.followups.length, 1, 'without a marker every completed turn continues');
+
+  // 29b: a marker in the visible text stops the loop instead of continuing.
+  const marked = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const done = marked.agent('done');
+  await complete(marked, done, 1, 'Still working');
+  assert.equal(done.followups.length, 1, 'the loop continues while the work is unfinished');
+  await complete(marked, done, 2, 'All checks pass.\nTASK COMPLETE');
+  assert.equal(done.followups.length, 1, 'the marker stops the loop');
+
+  // 29c: the stop sticks — later completed turns do not restart it on their own.
+  await complete(marked, done, 3, 'Nothing more to do');
+  assert.equal(done.followups.length, 1, 'the stop persists across later turns');
+
+  // 29d: a user message re-arms the loop for that session.
+  marked.emit(done, userMessage(1));
+  await flush();
+  await complete(marked, done, 4, 'Back to work');
+  assert.equal(done.followups.length, 2, 'a user message re-arms the loop');
+
+  // 29e: only visible model text counts — reasoning cannot stop the loop.
+  const thinking = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const brain = thinking.agent('brain');
+  thinking.emit(brain, turnStart(1));
+  thinking.emit(brain, reasoning(1, 'TASK COMPLETE is the right marker to write...'));
+  thinking.emit(brain, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(brain.followups.length, 1, 'a marker inside reasoning does not stop the loop');
+
+  // 29f: a marker written in a turn the user stopped is irrelevant to the loop.
+  const aborted = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const halt = aborted.agent('halt');
+  aborted.emit(halt, turnStart(1));
+  aborted.emit(halt, say(1, 'TASK COMPLETE'));
+  aborted.emit(halt, turnEnd(1, 'aborted', { reason: 'user' }));
+  await flush();
+  assert.equal(halt.followups.length, 0, 'aborted turns are never resumed');
+  await complete(aborted, halt, 2, 'Still working');
+  assert.equal(halt.followups.length, 1, 'an aborted marker turn does not stop the loop');
+
+  // 29g: the marker is matched anywhere in the turn text, and settings are trimmed.
+  const trimmed = host({ resumeCompletedTurns: true, loopStopMarker: '  TASK COMPLETE  ' });
+  const inline = trimmed.agent('inline');
+  await complete(trimmed, inline, 1, 'Steps 1-3 done. TASK COMPLETE. Nothing else remains.');
+  assert.equal(inline.followups.length, 0, 'the trimmed marker matches inline text');
+
+  // 29h: off → on is a new authorization, so a previous marker stop is cleared.
+  const toggle = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const again = toggle.agent('again');
+  await complete(toggle, again, 1, 'TASK COMPLETE');
+  assert.equal(again.followups.length, 0, 'the loop stopped');
+  toggle.config.resumeCompletedTurns = false;
+  toggle.settingsChanged();
+  await flush();
+  toggle.config.resumeCompletedTurns = true;
+  toggle.settingsChanged();
+  await flush();
+  await complete(toggle, again, 2, 'Another round');
+  assert.equal(again.followups.length, 1, 're-enabling the loop clears the marker stop');
+
+  console.log('Autonomous loop stop marker ✅');
+} finally {
+  for (const h of hosts) h.dispose();
+  mock.timers.reset();
+}
