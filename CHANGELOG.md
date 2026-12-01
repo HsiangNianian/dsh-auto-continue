@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Autonomous loop stop marker** (`loopStopMarker`, default `''`): autonomous loop mode continues every completed turn, so a finished task kept talking to itself until `loopMaxIterations` or a manual stop. With a marker configured, a completed turn that reports it on a line of its own ends the loop for that session instead of scheduling another round.
+- **Autonomous loop stop marker** (`loopStopMarker`, default `''`): autonomous loop mode continues every completed turn, so a finished task kept talking to itself until `loopMaxIterations` or a manual stop. With a marker configured, a completed turn that reports it on a line of its own ends the loop for that session instead of scheduling another round, with one notification. Later silent turns (a goal round, a hand-off) do not start it again.
   - A marker that is merely quoted — mid-sentence, or inside a fenced code block — does not count, so content the agent reads and repeats back cannot stop the loop early; tool output cannot trip it either.
   - The stop is not persisted: sending a message or turning the loop back on re-arms it, and a message queued while a turn runs keeps the loop alive when that turn ends.
   - The text collected for the check is dropped as soon as the turn is examined, so idle sessions do not accumulate transcripts. Trimmed literal match on a standalone line; the model writes it because your `continueTextLoop` tells it to.

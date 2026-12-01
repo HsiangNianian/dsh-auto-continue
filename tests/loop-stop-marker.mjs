@@ -124,6 +124,27 @@ try {
   await complete(toggle, again, 2, 'Another round');
   assert.equal(again.followups.length, 1, 're-enabling the loop clears the marker stop');
 
+  // 29k: after a marker stop, a later turn with no visible output (a goal round, a hand-off)
+  // does not start the loop again, and the stop is reported once.
+  const quiet = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE', verbose: true });
+  const still = quiet.agent('still');
+  const printed = [];
+  const print = console.info;
+  console.info = (...args) => { printed.push(args.join(' ')); };
+  try {
+    await complete(quiet, still, 1, 'TASK COMPLETE');
+    quiet.emit(still, turnStart(2));
+    quiet.emit(still, reasoning(2, 'nothing left to say'));
+    quiet.emit(still, turnEnd(2, 'completed'));
+    await flush();
+    await complete(quiet, still, 3, 'TASK COMPLETE');
+  } finally {
+    console.info = print;
+  }
+  assert.equal(still.followups.length, 0, 'a silent turn after the stop does not restart the loop');
+  const stops = printed.filter((line) => line.includes('命中完成标记')).length;
+  assert.equal(stops, 1, 'the stop is reported once, not on every later marker');
+
   console.log('Autonomous loop stop marker ✅');
 } finally {
   for (const h of hosts) h.dispose();

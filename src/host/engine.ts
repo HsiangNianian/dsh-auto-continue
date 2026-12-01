@@ -69,6 +69,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: 自主循环已到上限',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: 已自主续跑 ${count} 轮, 循环暂停; 发一条消息或重新开启循环即可继续`,
+    loopDoneTitle: 'dsh-auto-continue: 自主循环已完成',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: 模型写出了完成标记, 循环已停止; 发一条消息或重新开启循环即可继续`,
   },
   en: {
     notContinuedTitle: 'dsh-auto-continue: Review session error',
@@ -85,6 +88,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: Autonomous loop limit reached',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: Stopped after ${count} autonomous rounds; send a message or turn the loop back on to keep going`,
+    loopDoneTitle: 'dsh-auto-continue: Autonomous loop finished',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: The model wrote the stop marker, so the loop stopped; send a message or turn the loop back on to keep going`,
   },
   ru: {
     notContinuedTitle: 'dsh-auto-continue: продолжение не выполнено',
@@ -101,6 +107,9 @@ const NOTICE_COPY = {
     loopCapTitle: 'dsh-auto-continue: достигнут лимит автономного цикла',
     loopCapBody: (sessionId: SessionId, count: number) =>
       `${sessionId}: остановлено после ${count} автономных раундов; отправьте сообщение или включите цикл снова, чтобы продолжить`,
+    loopDoneTitle: 'dsh-auto-continue: автономный цикл завершён',
+    loopDoneBody: (sessionId: SessionId) =>
+      `${sessionId}: модель написала маркер завершения, цикл остановлен; отправьте сообщение или включите цикл снова, чтобы продолжить`,
   },
 } as const satisfies Record<AutoContinueLocale, Record<string, unknown>>;
 
@@ -1424,6 +1433,8 @@ export class AutoContinueRunner {
           state.lastFailureAt = Date.now();
           this.noteRecovery(sessionId, 'error');
           if (this.sessionConfig(sessionId).resumeCompletedTurns) {
+            // 完成标记停下的循环不因后来的空回合(goal 轮、子代理交接等)重新转起来。
+            if (state.loopStopped) break;
             // 自主循环覆盖无可见输出的回合, 但这类回合是「失败」而非成功:
             // 不 force, 否则会绕过连续上限与冷却, 让卡住的模型无限重试。
             this.schedule(sessionId, LOOP_SILENT_REASON);
@@ -1447,9 +1458,14 @@ export class AutoContinueRunner {
             }
             // 模型在可见文本里写了完成标记: 这是唯一的「任务已完成」信号。
             // 停下后本会话不再续跑, 直到用户发消息或重新开启循环。
-            if (turnStopMarker !== '' && markerStillApplies && stopMarkerReported(turnVisibleText, turnStopMarker)) {
+            if (!state.loopStopped && turnStopMarker !== '' && markerStillApplies && stopMarkerReported(turnVisibleText, turnStopMarker)) {
               state.loopStopped = true;
               this.log(`自主循环: 回合文本命中完成标记, 停止继续 ${sessionId}`);
+              const config = this.sessionConfig(sessionId);
+              if (config.notify) {
+                const copy = NOTICE_COPY[config.locale];
+                this.notify(sessionId, copy.loopDoneTitle, copy.loopDoneBody(sessionId), this.notifyOptions(sessionId, config.locale));
+              }
             }
             if (state.loopStopped) break;
             this.schedule(sessionId, LOOP_COMPLETED_REASON, true);
