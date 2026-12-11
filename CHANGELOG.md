@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A request rejected as too large (HTTP 413, `request body too large`, `payload too large`), common once images pile up in the context, was classified as retryable, so the same oversized request was sent again and again. It is now a permanent error: skipped, with a notification if enabled ([#101](https://github.com/HsiangNianian/dsh-auto-continue/issues/101), thanks @KelvinL123)
+
 ## [0.22.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.22.0) — 2026-11-30
 
 ### Added
