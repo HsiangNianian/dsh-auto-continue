@@ -187,6 +187,8 @@ export declare class AutoContinueRunner {
      */
     private noteStreamWindow;
     private onAssistantChunk;
+    /** 记录相同文本期间的一次工具调用; 返回它是否是本轮没见过的新动作。 */
+    private isNewSameTextCall;
     private onAssistantMessage;
     /** 两个循环信号的公共检查; 命中且本回合未打断过则打断。 */
     private checkLoop;

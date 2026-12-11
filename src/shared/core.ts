@@ -1022,6 +1022,11 @@ export interface SessionState {
   lastAssistantText: string;
   /** 连续相同文本消息数(最强空转信号, 不限长度)。 */
   sameTextRun: number;
+  /**
+   * 本轮相同文本期间已见过的工具调用(name + arguments)。只有没见过的调用才算进展并清零
+   * `sameTextRun`; 复读步用轮换的旧调用装饰(A B C A B C)时计数照常累积(issue #103)。
+   */
+  sameTextCalls: Set<string>;
   /** 流式消息尚未闭合的有界尾段(assistant/chunk 增量分段检测用)。 */
   streamTail: string;
   /** 流式消息最近一个长段的归一化文本。 */
@@ -1086,6 +1091,7 @@ export const freshState = (): SessionState => ({
   lastShortAt: 0,
   lastAssistantText: '',
   sameTextRun: 0,
+  sameTextCalls: new Set(),
   streamTail: '',
   streamLastSegment: '',
   streamRepeatRun: 0,
