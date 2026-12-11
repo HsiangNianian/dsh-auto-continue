@@ -187,6 +187,8 @@ const SWEEP_MAX_FAILURES = 3;
  * 配额之外的会话等于被跳过——它们最近活动最早, 在 freshMs 窗口内几乎不可能还新鲜。
  */
 const STORED_SWEEP_READ_LIMIT = 32;
+/** 相同文本期间记住的调用指纹上限; 超出就清空重来(只会让判定更保守)。 */
+const SAME_TEXT_CALLS_LIMIT = 256;
 
 /** Why a child session needs its root session woken after a restart. */
 type ChildInterruptCause = 'open-turn' | 'disposed' | 'interrupted' | 'max-tokens' | 'error';
@@ -693,6 +695,14 @@ export class AutoContinueRunner {
   private bootScanTimer: ReturnType<typeof setTimeout> | undefined;
   private wakeBootScan: (() => void) | undefined;
   private storedSweep: Promise<void> | undefined;
+  /**
+   * 上一轮存储扫描已把所有会话裁决完(没有待重试的失败、配额外的子会话或待唤醒的 root)。
+   * 之后不再每 3 秒重新列出全部存储会话——会话一多, 光列表就能把 CPU 顶满(issue #99)。
+   * 设置变化或手动解除暂停会让被跳过的会话重新有资格, 那时清掉它再扫一轮。
+   */
+  private storedSweepSettled = false;
+  /** 本轮扫描是否留下了要下一轮处理的会话。 */
+  private storedSweepRetry = false;
   private readonly stopStoredSweep = new AbortController();
   /** 并发的断网挂起共用同一次连通性检测。 */
   private connectivityCheck: Promise<boolean> | undefined;
@@ -840,6 +850,7 @@ export class AutoContinueRunner {
 
   configurationChanged(): void {
     if (this.disposed) return;
+    this.reopenStoredSweep();
     for (const [sessionId, state] of this.states) {
       const config = this.sessionConfig(sessionId);
       // 循环由关到开视为一次新的授权: 轮数上限重新计数。
@@ -861,6 +872,7 @@ export class AutoContinueRunner {
   handleNoticeAction(sessionId: SessionId | undefined, action: string): void {
     if (action === 'unpause') {
       if (sessionId !== undefined) this.pauseUntil.delete(sessionId);
+      this.reopenStoredSweep();
       this.log(`解除暂停 ${sessionId ?? '?'}`);
     } else if (action === 'reset-stats') {
       this.dayStats = emptyDayStats();
@@ -1116,11 +1128,11 @@ export class AutoContinueRunner {
     }
     if (event.type === 'tool/call') {
       const state = this.state(sessionId);
-      // 任何新鲜调用都代表进展（即使缺关联 id）；旧帧重放不能清短句 streak。
+      // 新鲜调用清短句 streak；旧帧重放不算。相同文本 streak 只被本轮没见过的调用清零：
+      // 同一句话配上轮换的旧调用(A B C A B C)不是进展(issue #103)。
       if (state.tools.recordCall(event)) {
         state.shortRun = 0;
-        state.sameTextRun = 0;
-        state.lastAssistantText = '';
+        if (this.isNewSameTextCall(state, event)) state.sameTextRun = 0;
         if (this.tracksOutput(state, event)) state.turnOutput = 'visible';
       }
     } else if (event.type === 'tool/result') {
@@ -1324,6 +1336,18 @@ export class AutoContinueRunner {
     }
   }
 
+  /** 记录相同文本期间的一次工具调用; 返回它是否是本轮没见过的新动作。 */
+  private isNewSameTextCall(state: SessionState, event: SessionEvent<'tool/call'>): boolean {
+    const data = event.data;
+    // 无法取指纹的调用按进展处理(宁可漏判, 不误打断)。
+    if (typeof data.name !== 'string') return true;
+    const key = `${data.name}\n${typeof data.arguments === 'string' ? data.arguments : ''}`;
+    if (state.sameTextCalls.has(key)) return false;
+    if (state.sameTextCalls.size >= SAME_TEXT_CALLS_LIMIT) state.sameTextCalls.clear();
+    state.sameTextCalls.add(key);
+    return true;
+  }
+
   private onAssistantMessage(
     sessionId: SessionId,
     state: SessionState,
@@ -1339,6 +1363,7 @@ export class AutoContinueRunner {
     } else {
       state.lastAssistantText = trimmed;
       state.sameTextRun = trimmed === '' ? 0 : 1;
+      state.sameTextCalls.clear();
     }
     // 短句计数(长度 < loopShortChars 且落在时间窗内): 空转信号
     if (trimmed.length < this.getConfig().loopShortChars) {
@@ -1427,6 +1452,7 @@ export class AutoContinueRunner {
         state.lastShortAt = 0;
         state.lastAssistantText = '';
         state.sameTextRun = 0;
+        state.sameTextCalls.clear();
         state.streamTail = '';
         state.streamLastSegment = '';
         state.streamRepeatRun = 0;
@@ -1535,6 +1561,7 @@ export class AutoContinueRunner {
             state.lastShortAt = 0;
             state.lastAssistantText = '';
             state.sameTextRun = 0;
+            state.sameTextCalls.clear();
             state.streamTail = '';
             state.streamLastSegment = '';
             state.streamRepeatRun = 0;
@@ -2395,10 +2422,17 @@ export class AutoContinueRunner {
       try {
         if (await this.scanInterrupted()) return;
         const config = this.getConfig();
-        if (!config.paused && config.scanOnBoot && this.storedSweep === undefined) {
+        if (!config.paused && config.scanOnBoot && this.storedSweep === undefined && !this.storedSweepSettled) {
           this.childScanned = 0; // 每轮重置子会话观察配额
+          this.storedSweepRetry = false;
           this.storedSweep = this.sweepStoredSessions(config, deadline)
-            .then(() => this.wakeInterruptedChildren(config, deadline))
+            .then(async complete => {
+              await this.wakeInterruptedChildren(config, deadline);
+              if (complete && !this.storedSweepRetry && this.childInterrupts.size === 0) {
+                this.storedSweepSettled = true;
+                this.log('存储扫描已裁决全部会话, 启动窗口内不再重新列出');
+              }
+            })
             .catch(error => {
               if (!this.disposed) this.ctx.logger.error(`Stored session scan failed: ${String(error)}`);
             })
@@ -2581,9 +2615,16 @@ export class AutoContinueRunner {
    * live agent。宿主重启后 agent 仅在客户端打开会话时才懒加载, 不物化
    * 则启动扫描永远看不到它们; 谓词与上方扫描一致, 仅失败类原因。
    */
-  private async sweepStoredSessions(config: AutoContinueConfig, deadline: number): Promise<void> {
+  /** 设置或暂停状态变了: 之前跳过的会话可能重新有资格, 允许存储扫描再跑一轮。 */
+  private reopenStoredSweep(): void {
+    this.storedSweepSettled = false;
+    this.wakeBootScan?.();
+  }
+
+  /** 扫一轮存储会话; 返回本轮是否走完(中途因截止、暂停或物化失败退出为 false)。 */
+  private async sweepStoredSessions(config: AutoContinueConfig, deadline: number): Promise<boolean> {
     const query = this.ctx.get('sessionQuery');
-    if (query === undefined) return;
+    if (query === undefined) return false; // 服务可能稍后才注册: 不算裁决完
     const records = await this.readStored(signal => query.listSessions(signal), deadline);
     if (!Array.isArray(records)) throw new TypeError('stored session listing is not an array');
     if (!this.storedSweepAnnounced) {
@@ -2619,7 +2660,7 @@ export class AutoContinueRunner {
       index: number;
     }[] = [];
     for (const record of records) {
-      if (this.disposed || Date.now() >= deadline || this.getConfig().paused || !this.getConfig().scanOnBoot) return;
+      if (this.disposed || Date.now() >= deadline || this.getConfig().paused || !this.getConfig().scanOnBoot) return false;
       if (typeof record?.header?.id !== 'string' || record.header.id === '') {
         this.logBootScanFailure(undefined, new TypeError('stored session record has no id'));
         continue;
@@ -2644,13 +2685,13 @@ export class AutoContinueRunner {
       roots.sort((left, right) => right.recency - left.recency || left.index - right.index);
     }
     for (const root of roots) {
-      if (this.disposed || Date.now() >= deadline || this.getConfig().paused || !this.getConfig().scanOnBoot) return;
+      if (this.disposed || Date.now() >= deadline || this.getConfig().paused || !this.getConfig().scanOnBoot) return false;
       if (!this.storedReadIds.has(root.sessionId) && this.storedReadIds.size >= STORED_SWEEP_READ_LIMIT) {
         if (!this.storedBudgetLogged) {
           this.storedBudgetLogged = true;
           this.log(`存储扫描冷读已达上限 ${STORED_SWEEP_READ_LIMIT} 个会话, 其余会话本次启动跳过`);
         }
-        return;
+        return true; // 其余会话本次启动永久跳过, 不算未完成
       }
       const sessionId = root.sessionId;
       this.storedReadIds.add(sessionId);
@@ -2660,7 +2701,7 @@ export class AutoContinueRunner {
       try {
         const stored: StoredObservation = await this.readStored(signal => query.observeSession(sessionId, { projectionMode: 'all', signal }), deadline);
         observation = stored;
-        if (this.disposed) return;
+        if (this.disposed) return false;
         if (this.sessionConfig(sessionId).paused) {
           this.storedSwept.delete(sessionId);
           continue;
@@ -2723,7 +2764,7 @@ export class AutoContinueRunner {
           loggedConfig === undefined ? undefined : { provider: loggedConfig.provider, model: loggedConfig.model },
         )) {
           this.storedSwept.delete(sessionId);
-          return;
+          return false;
         }
         this.storedSweepFailures.delete(sessionId);
         this.wakeBootScan?.();
@@ -2731,13 +2772,14 @@ export class AutoContinueRunner {
           ? `扫描物化存储会话 ${sessionId}(日志止于 turn/start, 视作 interrupted), 交给启动扫描接管`
           : `扫描物化存储会话 ${sessionId}(turn/end:${reasonKind}), 交给启动扫描接管`);
       } catch (error) {
-        if (this.disposed) return;
+        if (this.disposed) return false;
         // 观察或物化失败允许下一轮重试; 连续触达上限后放弃, 并清掉计数——
         // 已永久跳过的会话不再进入该映射, 不给长存活宿主留死重。
         const failures = (this.storedSweepFailures.get(sessionId) ?? 0) + 1;
         if (failures < SWEEP_MAX_FAILURES) {
           this.storedSweepFailures.set(sessionId, failures);
           this.storedSwept.delete(sessionId);
+          this.storedSweepRetry = true;
         } else {
           this.storedSweepFailures.delete(sessionId);
         }
@@ -2749,6 +2791,7 @@ export class AutoContinueRunner {
         }
       }
     }
+    return true;
   }
 
   /** The optional projection checkpoint cache; absent on hosts that do not ship it. */
@@ -2813,8 +2856,11 @@ export class AutoContinueRunner {
     if (this.childSwept.has(sessionId)) return;
     // live 会话由实时事件路径负责; 冷读它既费钱又会与写归属相撞。
     if (this.ctx.agents.get(sessionId) !== undefined) return;
-    if (this.childScanned >= CHILD_SWEEP_LIMIT) return;
     if (this.ownSessionConfig(sessionId).paused) return;
+    if (this.childScanned >= CHILD_SWEEP_LIMIT) {
+      this.storedSweepRetry = true; // 配额是每轮的: 这个子会话留给下一轮
+      return;
+    }
     const rootId = resolveRootHeader(header, headersById);
     if (rootId === undefined || rootId === sessionId) {
       // 每轮扫描都会重走这里; 只记一次, 否则 15 分钟 freshMs 窗口内会刷出数万行噪声。
@@ -2858,6 +2904,7 @@ export class AutoContinueRunner {
       this.log(`子会话 ${sessionId} 重启时被打断(${cause}), 记入 root ${rootId}`);
     } catch (error) {
       this.childSwept.delete(sessionId); // 冷读失败允许下一轮重试
+      this.storedSweepRetry = true;
       if (!this.disposed) {
         this.ctx.logger.info(
           `子会话 ${sessionId} 冷读失败: ${error instanceof Error ? error.message : String(error)}`,

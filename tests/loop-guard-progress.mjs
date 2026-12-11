@@ -65,3 +65,25 @@ test('disabling the loop guard stops all its cancellations', t => {
   for (let n = 0; n < 20; n++) message('Same', n + 2);
   assert.equal(agent.cancels.length, 0);
 });
+
+test('the same text decorated with rotating, already-seen tool calls is still a loop (#103)', t => {
+  const { agent, message, emit } = scenario(t);
+  const tools = [['job_list', '{}'], ['ops_glob', '{"pattern":"**/*.ts"}'], ['ops_grep', '{"q":"TODO"}']];
+  let seq = 2;
+  for (let step = 0; step < 12 && agent.cancels.length === 0; step++) {
+    message('Let me check the current state of the jobs.', seq++);
+    for (const [name, args] of tools) emit('tool/call', seq, { callId: `c${seq++}`, name, arguments: args });
+  }
+  assert.equal(agent.cancels.length, 1, 'old calls are not progress, so the same text keeps counting');
+});
+
+test('one new tool call among rotating ones still counts as progress', t => {
+  const { agent, message, emit } = scenario(t);
+  let seq = 2;
+  for (let step = 0; step < 12; step++) {
+    message('Let me check the current state of the jobs.', seq++);
+    emit('tool/call', seq, { callId: `c${seq++}`, name: 'job_list', arguments: '{}' });
+    emit('tool/call', seq, { callId: `c${seq++}`, name: 'edit', arguments: JSON.stringify({ file: `file-${step}` }) });
+  }
+  assert.equal(agent.cancels.length, 0);
+});
