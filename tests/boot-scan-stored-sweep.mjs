@@ -484,3 +484,44 @@ for (const stop of ['dispose', 'pause']) {
     assert.equal(host.resumes().length, 0);
   });
 }
+
+test('a settled sweep stops listing stored sessions; a settings change reopens it (#99)', async (t) => {
+  const { host, tick } = scenario(t);
+  let listings = 0;
+  host.provide('sessionQuery', {
+    listSessions: async () => {
+      listings += 1;
+      return ['done', 'stopped'].map(id => ({ header: { id }, live: false, persisted: true }));
+    },
+    observeSession: async (id) => ({
+      events: [turnStart(1), turnEnd(1, id === 'done' ? 'completed' : 'aborted')],
+      header: { id },
+      projections: { values: {} },
+    }),
+  });
+  host.start();
+  await tick();
+  for (let n = 0; n < 20; n += 1) await tick(3000);
+  assert.equal(listings, 1, 'nothing left to retry: one listing per boot, not one every 3 s');
+  host.settingsChanged();
+  await tick();
+  for (let n = 0; n < 5; n += 1) await tick(3000);
+  assert.equal(listings, 2, 'a settings change may make skipped sessions eligible again: one more pass');
+});
+
+test('a sweep with a failed read keeps listing until the read settles', async (t) => {
+  const { host, tick } = scenario(t);
+  let listings = 0;
+  let failures = 1;
+  host.provide('sessionQuery', {
+    listSessions: async () => { listings += 1; return [{ header: { id: 'flaky' }, live: false, persisted: true }]; },
+    observeSession: async (id) => {
+      if (failures-- > 0) throw new Error('transient read failure');
+      return { events: [turnStart(1), turnEnd(1, 'completed')], header: { id }, projections: { values: {} } };
+    },
+  });
+  host.start();
+  await tick();
+  for (let n = 0; n < 20; n += 1) await tick(3000);
+  assert.equal(listings, 2, 'the failed read is retried once, then the sweep settles');
+});
