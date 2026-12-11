@@ -212,7 +212,7 @@ dsh plugin --profile web remove dsh-client-auto-continue
 | --- | --- | --- | --- |
 | 自動続行を全体で有効にする | `paused` | `false` | 反転して保存される。`paused: true` ですべての自動メッセージを止め、キュー内のものもキャンセルする |
 | 入力欄に自動続行スイッチを表示 | `showComposerToggle` | `true` | コントロールの表示・非表示を切り替えるだけ |
-| 続行メッセージをプラグインを送信元として送る | `usePluginSource` | `false` | オフでは `user` ソースとして送信。オンではメッセージに `plugin:dsh-client-auto-continue` の印を付ける |
+| 続行メッセージをプラグインを送信元として送る | `usePluginSource` | `true` | オフでは `user` ソースとして送信。オンではメッセージに `plugin:dsh-client-auto-continue` の印を付ける |
 | 無出力のターンを再開 | `resumeSilentTurns` | `true` | モデルの活動はあったが見える出力がなかったターンを再開する。**連続試行の上限** にはカウントされる |
 | サブエージェントのセッションを再開 | `resumeSubagentSessions` | `false` | 失敗した、途切れた、または無出力のサブエージェントを、メイン会話のモードで再開する。DSH が子をすでに破棄している場合、エンジンはホストのサブエージェントサービスを通じて永続化されたセッションからコールド再開する。ホストが再開できない場合は、代わりに失敗をメイン会話に引き渡す |
 | セッションの既定モード | `resumeCompletedTurns` | `false` | 「既定に従う」のセッションで、`false` = 復旧のみ、`true` = 自律ループ |

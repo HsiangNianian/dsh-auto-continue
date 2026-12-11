@@ -147,9 +147,9 @@ for (const locale of ['en', 'zh', 'ru', 'ja']) {
 }
 assert.match(render('en'), /<button\b(?=[^>]*aria-label="Enable auto-continue globally")(?=[^>]*aria-checked="true")/);
 assert.match(render('en'), /<select[^>]*aria-label="Default session mode"/);
-assert.match(render('en'), /<button\b(?=[^>]*aria-label="Send continue messages with plugin source")(?=[^>]*aria-checked="false")/, 'source switch defaults to legacy user messages');
-face.edit('usePluginSource', 'true');
-assert.match(render('en'), /<button\b(?=[^>]*aria-label="Send continue messages with plugin source")(?=[^>]*aria-checked="true")/, 'source switch stages plugin messages');
+assert.match(render('en'), /<button\b(?=[^>]*aria-label="Send continue messages with plugin source")(?=[^>]*aria-checked="true")/, 'source switch defaults to plugin messages');
+face.edit('usePluginSource', 'false');
+assert.match(render('en'), /<button\b(?=[^>]*aria-label="Send continue messages with plugin source")(?=[^>]*aria-checked="false")/, 'source switch stages legacy user messages');
 face.discard();
 face.edit('paused', 'true');
 assert.match(render('en'), /<button\b(?=[^>]*aria-label="Enable auto-continue globally")(?=[^>]*aria-checked="false")/, 'positive switch correctly stages the inverse paused setting');

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Plugin message source is on by default** (`usePluginSource`, now `true`): continue messages are marked `plugin:dsh-client-auto-continue`, so the plugin always recognizes its own continues and they never reset **Max consecutive** as if you had stepped in. They also no longer bump the session's last-activity time in the session list. Turn it off to go back to `user`-source messages. If you saved the switch as off before, your saved value is kept ([#103](https://github.com/HsiangNianian/dsh-auto-continue/issues/103))
+
 ## [0.22.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.22.0) — 2026-11-30
 
 ### Added
