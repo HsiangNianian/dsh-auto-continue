@@ -206,7 +206,7 @@ export type AutoContinueConfig = Required<AutoContinueSettings>;
 export const DEFAULT_CONFIG: AutoContinueConfig = {
   locale: 'en',
   ...LOCALIZED_TEXT_DEFAULTS.en,
-  usePluginSource: false,
+  usePluginSource: true,
   resumeSilentTurns: true,
   resumeSubagentSessions: false,
   resumeCompletedTurns: false,

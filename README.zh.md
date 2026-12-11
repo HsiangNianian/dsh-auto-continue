@@ -210,7 +210,7 @@ dsh plugin --profile web remove dsh-client-auto-continue
 | --- | --- | --- | --- |
 | 全局启用自动继续 | `paused` | `false` | 存储时取反：`paused: true` 停止所有自动消息并取消已排队的发送 |
 | 在会话区显示自动继续开关 | `showComposerToggle` | `true` | 只控制显示与隐藏 |
-| 以插件来源发送继续消息 | `usePluginSource` | `false` | 关闭时以 `user` 来源发送；开启后标记为 `plugin:dsh-client-auto-continue` |
+| 以插件来源发送继续消息 | `usePluginSource` | `true` | 关闭时以 `user` 来源发送；开启后标记为 `plugin:dsh-client-auto-continue` |
 | 续跑无输出回合 | `resumeSilentTurns` | `true` | 有模型活动但没有可见输出的回合也继续；仍计入 **最大连续次数** |
 | 续跑子代理会话 | `resumeSubagentSessions` | `false` | 子代理失败、被截断或无输出时，按主会话的模式续跑。DSH 已经释放子代理时，引擎通过宿主的 subagent 服务从持久化会话冷恢复它；宿主无法恢复时，改为把失败交给主会话 |
 | 默认会话模式 | `resumeCompletedTurns` | `false` | 用于“跟随默认”的会话：`false` 为仅故障恢复，`true` 为自主循环 |

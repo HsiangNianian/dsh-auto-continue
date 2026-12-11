@@ -210,7 +210,7 @@ Times are in milliseconds. Text fields left empty use the built-in text in the c
 | --- | --- | --- | --- |
 | Enable auto-continue globally | `paused` | `false` | Stored inverted: `paused: true` stops all automatic messages and cancels queued ones |
 | Show auto-continue switch in the composer | `showComposerToggle` | `true` | Only hides or shows the controls |
-| Send continue messages with plugin source | `usePluginSource` | `false` | Off sends as the `user` source; on marks messages as `plugin:dsh-client-auto-continue` |
+| Send continue messages with plugin source | `usePluginSource` | `true` | Off sends as the `user` source; on marks messages as `plugin:dsh-client-auto-continue` |
 | Resume silent turns | `resumeSilentTurns` | `true` | Resume turns that had model activity but no visible output; they still count toward **Max consecutive** |
 | Resume subagent sessions | `resumeSubagentSessions` | `false` | Resume a failed, cut-off or silent subagent, using its main conversation's mode. When DSH already disposed the child, the engine cold-resumes it from its persisted session through the host subagent service; if the host cannot resume it, the failure is handed to the main conversation instead |
 | Default session mode | `resumeCompletedTurns` | `false` | `false` = Recovery only, `true` = Autonomous loop, for sessions on Follow default |

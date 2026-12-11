@@ -1157,7 +1157,7 @@ const reasoningOnlyMsg = (seq, turn = 1) => ({
   host.emit(agent.session, turnEnd(1, { kind: 'error', error: { code: 'UPSTREAM', message: 'boom' } }));
   await sleep(600);
   check('已发送', agent.followups.length === 1);
-  check('默认沿用旧版用户消息来源', agent.followups[0]?.source?.kind === 'user');
+  check('默认以插件来源发送', agent.followups[0]?.source?.kind === 'plugin:dsh-client-auto-continue');
   check('未设置语言时使用英文', agent.followups[0]?.content?.[0]?.text === 'Continue');
   await sleep(50);
 }
@@ -1353,8 +1353,8 @@ for (const usePluginSource of [false, true]) {
 
 // ---------- 测试 2e: followup 失败回滚 ----------
 {
-  console.log('测试 2e: followup 失败 → 不保留幽灵回显 ID');
-  const host = startPlugin({ scanOnBoot: false, graceMs: 20, cooldownMs: 0 });
+  console.log('测试 2e: followup 失败 → 不保留幽灵回显 ID (usePluginSource=false)');
+  const host = startPlugin({ usePluginSource: false, scanOnBoot: false, graceMs: 20, cooldownMs: 0 });
   const agent = host.makeAgent('s1');
   agent.followupError = new Error('queue unavailable');
   await sleep(50);
