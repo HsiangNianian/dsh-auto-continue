@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- After startup the storage sweep listed every stored session again every 3 seconds for the whole `freshMs` window (15 minutes by default), keeping the CPU busy with large session stores. Once a pass has settled every session (no failed read to retry, no child session past the per-pass quota, no root left to wake), it stops listing. A settings change or a manual unpause allows one more pass ([#99](https://github.com/HsiangNianian/dsh-auto-continue/issues/99), thanks @fataldeity-lab)
 - The loop guard missed a turn that repeated the same sentence while cycling through the same few tool calls (`A B C A B C`): any tool call reset the identical-message count. Now only a call this run has not seen before (same name and arguments) counts as progress ([#103](https://github.com/HsiangNianian/dsh-auto-continue/issues/103), thanks @KelvinL123)
 
 ## [0.22.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.22.0) — 2026-11-30
