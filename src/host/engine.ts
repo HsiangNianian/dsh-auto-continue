@@ -187,6 +187,8 @@ const SWEEP_MAX_FAILURES = 3;
  * 配额之外的会话等于被跳过——它们最近活动最早, 在 freshMs 窗口内几乎不可能还新鲜。
  */
 const STORED_SWEEP_READ_LIMIT = 32;
+/** 相同文本期间记住的调用指纹上限; 超出就清空重来(只会让判定更保守)。 */
+const SAME_TEXT_CALLS_LIMIT = 256;
 
 /** Why a child session needs its root session woken after a restart. */
 type ChildInterruptCause = 'open-turn' | 'disposed' | 'interrupted' | 'max-tokens' | 'error';
@@ -1116,11 +1118,11 @@ export class AutoContinueRunner {
     }
     if (event.type === 'tool/call') {
       const state = this.state(sessionId);
-      // 任何新鲜调用都代表进展（即使缺关联 id）；旧帧重放不能清短句 streak。
+      // 新鲜调用清短句 streak；旧帧重放不算。相同文本 streak 只被本轮没见过的调用清零：
+      // 同一句话配上轮换的旧调用(A B C A B C)不是进展(issue #103)。
       if (state.tools.recordCall(event)) {
         state.shortRun = 0;
-        state.sameTextRun = 0;
-        state.lastAssistantText = '';
+        if (this.isNewSameTextCall(state, event)) state.sameTextRun = 0;
         if (this.tracksOutput(state, event)) state.turnOutput = 'visible';
       }
     } else if (event.type === 'tool/result') {
@@ -1324,6 +1326,18 @@ export class AutoContinueRunner {
     }
   }
 
+  /** 记录相同文本期间的一次工具调用; 返回它是否是本轮没见过的新动作。 */
+  private isNewSameTextCall(state: SessionState, event: SessionEvent<'tool/call'>): boolean {
+    const data = event.data;
+    // 无法取指纹的调用按进展处理(宁可漏判, 不误打断)。
+    if (typeof data.name !== 'string') return true;
+    const key = `${data.name}\n${typeof data.arguments === 'string' ? data.arguments : ''}`;
+    if (state.sameTextCalls.has(key)) return false;
+    if (state.sameTextCalls.size >= SAME_TEXT_CALLS_LIMIT) state.sameTextCalls.clear();
+    state.sameTextCalls.add(key);
+    return true;
+  }
+
   private onAssistantMessage(
     sessionId: SessionId,
     state: SessionState,
@@ -1339,6 +1353,7 @@ export class AutoContinueRunner {
     } else {
       state.lastAssistantText = trimmed;
       state.sameTextRun = trimmed === '' ? 0 : 1;
+      state.sameTextCalls.clear();
     }
     // 短句计数(长度 < loopShortChars 且落在时间窗内): 空转信号
     if (trimmed.length < this.getConfig().loopShortChars) {
@@ -1427,6 +1442,7 @@ export class AutoContinueRunner {
         state.lastShortAt = 0;
         state.lastAssistantText = '';
         state.sameTextRun = 0;
+        state.sameTextCalls.clear();
         state.streamTail = '';
         state.streamLastSegment = '';
         state.streamRepeatRun = 0;
@@ -1535,6 +1551,7 @@ export class AutoContinueRunner {
             state.lastShortAt = 0;
             state.lastAssistantText = '';
             state.sameTextRun = 0;
+            state.sameTextCalls.clear();
             state.streamTail = '';
             state.streamLastSegment = '';
             state.streamRepeatRun = 0;

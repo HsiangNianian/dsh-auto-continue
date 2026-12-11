@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The loop guard missed a turn that repeated the same sentence while cycling through the same few tool calls (`A B C A B C`): any tool call reset the identical-message count. Now only a call this run has not seen before (same name and arguments) counts as progress ([#103](https://github.com/HsiangNianian/dsh-auto-continue/issues/103), thanks @KelvinL123)
+
 ## [0.22.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.22.0) — 2026-11-30
 
 ### Added
