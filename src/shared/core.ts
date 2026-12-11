@@ -384,7 +384,8 @@ export function isTransientFailure(failure: FailureFacts, retryableErrorPatterns
     .some((pattern) => haystack.includes(pattern));
   if (explicitlyRetryable) return true;
   const status = failure.status;
-  if (status !== undefined && (status === 401 || status === 403)) return false;
+  // 413: 请求体本身超限(常见于上下文里带图片)。原样重发只会再被拒, 还会无限循环(issue #101)。
+  if (status !== undefined && (status === 401 || status === 403 || status === 413)) return false;
   // Malformed model output can echo tool arguments that look like auth/quota errors.
   if (failure.code === 'MALFORMED_RESPONSE') return true;
   const permanent =
@@ -392,6 +393,7 @@ export function isTransientFailure(failure: FailureFacts, retryableErrorPatterns
     /insufficient.*(balance|quota)|billing|payment|quota.*exceeded.*(?!retry)/i.test(haystack) ||
     /model.*not[_-]?found|unknown[_-]?model|model[_-]?not[_-]?found|not.*support.*model/i.test(haystack) ||
     /context.*(length|limit|overflow|exceed)|token.*limit|max.*context/i.test(haystack) ||
+    /(payload|body|request|entity|content)\b.{0,20}\btoo\s+(large|big|long)/i.test(haystack) ||
     /invalid[_-]?request|bad[_-]?request/i.test(haystack) ||
     /prompt variable "\{\{[^"\r\n]+\}\}" has no value for this assembly/i.test(haystack);
   return !permanent;
@@ -1022,6 +1024,11 @@ export interface SessionState {
   lastAssistantText: string;
   /** 连续相同文本消息数(最强空转信号, 不限长度)。 */
   sameTextRun: number;
+  /**
+   * 本轮相同文本期间已见过的工具调用(name + arguments)。只有没见过的调用才算进展并清零
+   * `sameTextRun`; 复读步用轮换的旧调用装饰(A B C A B C)时计数照常累积(issue #103)。
+   */
+  sameTextCalls: Set<string>;
   /** 流式消息尚未闭合的有界尾段(assistant/chunk 增量分段检测用)。 */
   streamTail: string;
   /** 流式消息最近一个长段的归一化文本。 */
@@ -1086,6 +1093,7 @@ export const freshState = (): SessionState => ({
   lastShortAt: 0,
   lastAssistantText: '',
   sameTextRun: 0,
+  sameTextCalls: new Set(),
   streamTail: '',
   streamLastSegment: '',
   streamRepeatRun: 0,

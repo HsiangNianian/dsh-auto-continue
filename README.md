@@ -305,7 +305,7 @@ Built-in texts exist in English, Chinese, Russian and Japanese. They follow the 
 | Short-sentence max (chars) | `loopShortChars` | `40` | Messages shorter than this count as short sentences |
 | Short-sentence window (ms) | `loopWindowMs` | `30000` | Window for counting short sentences. Minimum 1000 |
 | Short-sentence threshold | `loopShortCount` | `12` | Short sentences in the window, with no tool call, that trip the guard |
-| Identical message count | `loopRepeatText` | `4` | Identical messages in a row (or repeated paragraphs within one streamed message) that trip the guard. Separately, a streamed message whose last 40 paragraphs or lines hold 8 or fewer distinct texts is always cut off, so short lines cycling `A / B / A / B` are caught too |
+| Identical message count | `loopRepeatText` | `4` | Identical messages in a row (or repeated paragraphs within one streamed message) that trip the guard. A tool call between them counts as progress only if this run has not seen it before (same name and arguments), so the same sentence decorated with rotating old calls keeps counting. Separately, a streamed message whose last 40 paragraphs or lines hold 8 or fewer distinct texts is always cut off, so short lines cycling `A / B / A / B` are caught too |
 | Same-tool repeat count | `loopToolRepeat` | `5` | Calls of the same tool with identical arguments and results that trip the guard |
 
 ### Status and logs
@@ -318,7 +318,7 @@ Two keys are written by the plugin itself: `locale` (mirrors the DSH language, d
 
 ### Error classification
 
-With **Classify errors** on, network errors, timeouts, HTTP 5xx and 429 are retried. HTTP 401 and 403, and codes or messages about auth, credentials or API keys, balance or quota, unknown models, or context length are treated as permanent and skipped (with a notification if enabled). `MALFORMED_RESPONSE` is always retryable unless it carries an explicit 401 or 403.
+With **Classify errors** on, network errors, timeouts, HTTP 5xx and 429 are retried. HTTP 401, 403 and 413, and codes or messages about auth, credentials or API keys, balance or quota, unknown models, context length, or a request body that is too large are treated as permanent and skipped (with a notification if enabled). `MALFORMED_RESPONSE` is always retryable unless it carries an explicit 401 or 403.
 
 If a provider returns an error that you know is safe to retry (check first that typing "continue" by hand works), add a narrow, stable fragment instead of turning classification off:
 
