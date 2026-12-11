@@ -82,6 +82,14 @@ export declare class AutoContinueRunner {
     private bootScanTimer;
     private wakeBootScan;
     private storedSweep;
+    /**
+     * 上一轮存储扫描已把所有会话裁决完(没有待重试的失败、配额外的子会话或待唤醒的 root)。
+     * 之后不再每 3 秒重新列出全部存储会话——会话一多, 光列表就能把 CPU 顶满(issue #99)。
+     * 设置变化或手动解除暂停会让被跳过的会话重新有资格, 那时清掉它再扫一轮。
+     */
+    private storedSweepSettled;
+    /** 本轮扫描是否留下了要下一轮处理的会话。 */
+    private storedSweepRetry;
     private readonly stopStoredSweep;
     /** 并发的断网挂起共用同一次连通性检测。 */
     private connectivityCheck;
@@ -280,6 +288,9 @@ export declare class AutoContinueRunner {
      * live agent。宿主重启后 agent 仅在客户端打开会话时才懒加载, 不物化
      * 则启动扫描永远看不到它们; 谓词与上方扫描一致, 仅失败类原因。
      */
+    /** 设置或暂停状态变了: 之前跳过的会话可能重新有资格, 允许存储扫描再跑一轮。 */
+    private reopenStoredSweep;
+    /** 扫一轮存储会话; 返回本轮是否走完(中途因截止、暂停或物化失败退出为 false)。 */
     private sweepStoredSessions;
     /** The optional projection checkpoint cache; absent on hosts that do not ship it. */
     private projectionCache;
