@@ -384,7 +384,8 @@ export function isTransientFailure(failure: FailureFacts, retryableErrorPatterns
     .some((pattern) => haystack.includes(pattern));
   if (explicitlyRetryable) return true;
   const status = failure.status;
-  if (status !== undefined && (status === 401 || status === 403)) return false;
+  // 413: 请求体本身超限(常见于上下文里带图片)。原样重发只会再被拒, 还会无限循环(issue #101)。
+  if (status !== undefined && (status === 401 || status === 403 || status === 413)) return false;
   // Malformed model output can echo tool arguments that look like auth/quota errors.
   if (failure.code === 'MALFORMED_RESPONSE') return true;
   const permanent =
@@ -392,6 +393,7 @@ export function isTransientFailure(failure: FailureFacts, retryableErrorPatterns
     /insufficient.*(balance|quota)|billing|payment|quota.*exceeded.*(?!retry)/i.test(haystack) ||
     /model.*not[_-]?found|unknown[_-]?model|model[_-]?not[_-]?found|not.*support.*model/i.test(haystack) ||
     /context.*(length|limit|overflow|exceed)|token.*limit|max.*context/i.test(haystack) ||
+    /(payload|body|request|entity|content)\b.{0,20}\btoo\s+(large|big|long)/i.test(haystack) ||
     /invalid[_-]?request|bad[_-]?request/i.test(haystack) ||
     /prompt variable "\{\{[^"\r\n]+\}\}" has no value for this assembly/i.test(haystack);
   return !permanent;

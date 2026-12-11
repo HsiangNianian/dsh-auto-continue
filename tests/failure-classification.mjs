@@ -16,6 +16,11 @@ const cases = [
   ['real model', { code: 'MODEL_NOT_FOUND', message: 'Unknown model' }, 0],
   ['real context', { code: 'CONTEXT_LENGTH_EXCEEDED', message: 'context length exceeded' }, 0],
   ['real request', { code: 'INVALID_REQUEST', message: 'Invalid request' }, 0],
+  ['request body too large', { code: 'UPSTREAM', message: 'request body too large' }, 0],
+  ['HTTP 413', { code: 'UPSTREAM', message: 'upstream answered HTTP 413', status: 413 }, 0],
+  ['payload too large', { code: 'UPSTREAM', message: 'Payload Too Large' }, 0],
+  ...['echo request body too large', 'echo payload too large']
+    .map(command => [`malformed ${command}`, malformed(command), 1]),
   ...[401, 403].map(status => [`malformed HTTP ${status}`, { ...malformed('pwd'), status }, 0]),
 ];
 
@@ -47,8 +52,9 @@ for (const path of ['live', 'boot-live', 'boot-stored']) {
     if (path === 'live') for (const [id, events] of histories) for (const event of events) host.emit(host.agents.get(id), event);
     await tick(); await tick(3000); await tick();
     for (const [id, , expected] of cases) assert.equal(host.agents.get(id)?.followups.length ?? 0, expected, id);
-    assert.equal(host.stats().sent, 9);
-    assert.equal(host.stats().skipped, cases.length - 9);
+    const retried = cases.filter(([, , expected]) => expected === 1).length;
+    assert.equal(host.stats().sent, retried);
+    assert.equal(host.stats().skipped, cases.length - retried);
   });
 }
 
