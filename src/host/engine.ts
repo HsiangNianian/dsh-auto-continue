@@ -18,7 +18,8 @@ import { randomUUID } from 'node:crypto';
 import { createUserMessage } from '@deepseek-ai/dsh-llm';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session/types';
-import { foldRequestHeader, type Session } from '@deepseek-ai/dsh-session';
+import type { StreamChunk } from '@deepseek-ai/dsh-llm';
+import type { Session } from '@deepseek-ai/dsh-session';
 import {
   AUTO_CONTINUE_SOURCE_KIND,
   DEFAULT_CONFIG,
@@ -409,6 +410,18 @@ function latestTurnStart(events: readonly SessionEvent[]): SessionEvent<'turn/st
   return undefined;
 }
 
+/**
+ * 0.3.0 no longer exports `foldRequestHeader`; the fold's result is the last
+ * recorded `request/header`, which is all the callers below read (`config`).
+ */
+function lastRequestHeader(events: readonly SessionEvent[]): SessionEvent<'request/header'>['data']['header'] | undefined {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event?.type === 'request/header') return event.data.header;
+  }
+  return undefined;
+}
+
 function isMaintenanceTurnStart(event: SessionEvent<'turn/start'> | undefined): boolean {
   // shortcut: only message-ops defines this marker; extend when another producer has a verified contract.
   return (event?.data as { reason?: unknown } | undefined)?.reason === 'message-ops';
@@ -669,6 +682,7 @@ export class AutoContinueRunner {
   /** Hand-offs waiting for a live main conversation: parent -> child -> text. */
   private readonly deferredHandoffs = new Map<SessionId, Map<SessionId, string>>();
   private readonly disposeSessionEvents: () => void;
+  private readonly disposeAssistantStreams: () => void;
   private readonly disposeInboxEvents: () => void;
   private disposed = false;
   private readonly bootScannedSessions = new WeakSet<Session>();
@@ -723,6 +737,21 @@ export class AutoContinueRunner {
       } catch (error) {
         console.error(
           `[auto-continue] 会话事件处理异常 ${session.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    });
+    // 0.3.0 no longer records per-chunk session events; live assistant chunks
+    // arrive on the agent frame channel, which keeps the intra-message stream
+    // guard working on the same text it saw before.
+    this.disposeAssistantStreams = ctx.on('agent/assistant-stream', ({ agent, frame }) => {
+      if (frame.type !== 'chunk') return;
+      try {
+        this.onStreamChunk(agent.session.id, frame.chunk);
+      } catch (error) {
+        console.error(
+          `[auto-continue] 流式片段处理异常 ${agent.session.id}: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );
@@ -892,6 +921,7 @@ export class AutoContinueRunner {
     this.wakeBootScan?.();
     this.wakeBootScan = undefined;
     this.disposeSessionEvents();
+    this.disposeAssistantStreams();
     this.disposeInboxEvents();
     // Unload is an opt-out: never deliver a continuation after disposal.
     for (const controller of this.reviveControllers) controller.abort();
@@ -1143,14 +1173,16 @@ export class AutoContinueRunner {
       if (this.tracksOutput(state, event) && state.turnOutput === 'empty') state.turnOutput = 'silent';
       const repeat = state.tools.confirmRepeatAtStep(event.seq);
       if (repeat !== undefined) this.checkLoop(sessionId, state, repeat);
-    } else if (event.type === 'assistant/chunk') {
+    } else if ((event.type as string) === 'assistant/chunk') {
+      // 0.2.x hosts persist per-chunk events; 0.3.0 dropped the type from the
+      // session log and publishes the same chunks live (`agent/assistant-stream`).
       const state = this.state(sessionId);
+      const chunk = (event as unknown as { data: { chunk: StreamChunk } }).data.chunk;
       if (this.tracksOutput(state, event)) {
-        const chunk = event.data.chunk;
         if (this.chunkVisible(chunk)) state.turnOutput = 'visible';
         else if (state.turnOutput === 'empty' && chunk.type !== 'usage' && chunk.type !== 'finish') state.turnOutput = 'silent';
       }
-      this.onAssistantChunk(sessionId, state, event);
+      this.onAssistantChunk(sessionId, state, chunk);
     } else if (event.type === 'assistant/message') {
       const state = this.state(sessionId);
       if (this.tracksOutput(state, event)) {
@@ -1169,7 +1201,7 @@ export class AutoContinueRunner {
       event.seq > state.outputStartSeq;
   }
 
-  private chunkVisible(chunk: SessionEvent<'assistant/chunk'>['data']['chunk']): boolean {
+  private chunkVisible(chunk: StreamChunk): boolean {
     return (chunk.type === 'text-delta' && visibleText(chunk.text) !== '') ||
       chunk.type === 'tool-call-delta' ||
       (chunk.type === 'block-end' && this.hasVisibleContent([chunk.block])) ||
@@ -1198,8 +1230,8 @@ export class AutoContinueRunner {
       .join('');
   }
 
-  private assistantChunkText(event: SessionEvent<'assistant/chunk'>): string {
-    return event.data.chunk.type === 'text-delta' ? event.data.chunk.text : '';
+  private assistantChunkText(chunk: StreamChunk): string {
+    return chunk.type === 'text-delta' ? chunk.text : '';
   }
 
   private normalizedSegment(text: string): string {
@@ -1303,15 +1335,31 @@ export class AutoContinueRunner {
     return state.loopFired;
   }
 
+  /**
+   * Live chunk path (0.3.0): mirrors the persisted `assistant/chunk` branch so
+   * output tracking and the intra-message stream guard see the same frames.
+   */
+  private onStreamChunk(sessionId: SessionId, chunk: StreamChunk): void {
+    const state = this.states.get(sessionId);
+    if (state === undefined) return;
+    // Chunk frames carry no turn number (only `start` does); the engine's own
+    // running-turn bookkeeping is the authority for output tracking.
+    if (state.running === true && state.outputTurn !== undefined) {
+      if (this.chunkVisible(chunk)) state.turnOutput = 'visible';
+      else if (state.turnOutput === 'empty' && chunk.type !== 'usage' && chunk.type !== 'finish') state.turnOutput = 'silent';
+    }
+    this.onAssistantChunk(sessionId, state, chunk);
+  }
+
   private onAssistantChunk(
     sessionId: SessionId,
     state: SessionState,
-    event: SessionEvent<'assistant/chunk'>,
+    chunk: StreamChunk,
   ): void {
     if (!this.sessionConfig(sessionId).loopGuard || !state.running || state.loopFired) return;
-    const chunk = this.assistantChunkText(event);
-    if (chunk === '') return;
-    const merged = `${state.streamTail}${chunk}`.replace(/\r/g, '');
+    const text = this.assistantChunkText(chunk);
+    if (text === '') return;
+    const merged = `${state.streamTail}${text}`.replace(/\r/g, '');
     const pieces = merged.split(/\n(?:[ \t]*\n)+/u);
     const tail = pieces.pop() ?? '';
     for (const piece of pieces) this.noteStreamSegment(sessionId, state, piece);
@@ -2757,7 +2805,7 @@ export class AutoContinueRunner {
           }
         }
         const presetId = stored.projections?.values.agentPreset ?? stored.header.agentPreset;
-        const loggedConfig = foldRequestHeader(events)?.config;
+        const loggedConfig = lastRequestHeader(events)?.config;
         if (!await this.materializeStored(
           sessionId,
           presetId,
@@ -3042,7 +3090,7 @@ export class AutoContinueRunner {
       stored = observation;
       presetId = observation.projections?.values.agentPreset ?? observation.header.agentPreset;
       // 与主扫描一致回装日志记录的模型选择, 否则父会话会以默认模型被拉起。
-      const loggedConfig = foldRequestHeader(validateSessionEvents(observation.events))?.config;
+      const loggedConfig = lastRequestHeader(validateSessionEvents(observation.events))?.config;
       if (loggedConfig !== undefined) model = { provider: loggedConfig.provider, model: loggedConfig.model };
     } catch {
       return undefined;
@@ -3180,8 +3228,8 @@ export class AutoContinueRunner {
         maintenance = isMaintenanceTurnStart(event);
       } else if (event.type === 'tool/call') {
         visible = true;
-      } else if (event.type === 'assistant/chunk') {
-        if (this.chunkVisible(event.data.chunk)) visible = true;
+      } else if ((event.type as string) === 'assistant/chunk') {
+        if (this.chunkVisible((event as unknown as { data: { chunk: StreamChunk } }).data.chunk)) visible = true;
       } else if (event.type === 'assistant/message') {
         if (this.hasVisibleContent(event.data.message?.content)) visible = true;
       } else if (event.type === 'turn/end') {

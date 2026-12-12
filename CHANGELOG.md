@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.24.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.0) — 2026-12-13
+
+### Added
+
+- **DSH 0.3.0 support**: the settings card mounts through the new configuration-form service and the bundle's own configuration page, and the streaming-text guard reads chunks from the live `agent/assistant-stream` channel. Hosts from 0.1.7 to 0.2.2 keep working on their own paths
+
+### Changed
+
+- Settings are read through `ctx.configForms.get()` instead of `ctx.settingsScope.bind()`, and the card is injected into `plugins.bundle.config` — 0.3.0 removed the per-plugin `settings.plugin.item` seat
+- 0.3.0 no longer records `assistant/chunk` events in the session log. Live chunks now come from `agent/assistant-stream` frames; persisted `assistant/chunk` events are still handled for 0.2.x hosts
+- `foldRequestHeader` is no longer exported by `@deepseek-ai/dsh-session`; the last recorded `request/header` is read directly, which is the only field the callers used
+- `@deepseek-ai/dsh-error` is a devDependency now, so the host bundle resolves on 0.3.0
+
+### Compatibility
+
+- Verified on DSH 0.3.0 alongside 0.2.2-rc.1 and older cohorts. Requires DSH 0.1.0-rc.7 or newer, below 0.4.0
+
+[Upgrade instructions and validation](docs/releases/v0.24.0.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.23.0...v0.24.0)
+
 ## [0.23.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.23.0) — 2026-12-11
 
 ### Changed

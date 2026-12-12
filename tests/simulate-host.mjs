@@ -1639,13 +1639,13 @@ for (const usePluginSource of [false, true]) {
   const firstReplacement = {
     ...toolResult('c2', 'intermediate result', 4),
     time: now - 62_000,
-    surfaceOp: { op: 'replace', start: 3, end: 3 },
+    surfaceOp: { op: 'replace', startSeq: 3, endSeq: 3 },
     sourceEventSeqs: [3],
   };
   const finalReplacement = {
     ...toolResult('c2', 'final result', 5),
     time: now - 61_000,
-    surfaceOp: { op: 'replace', start: 4, end: 4 },
+    surfaceOp: { op: 'replace', startSeq: 4, endSeq: 4 },
     sourceEventSeqs: [3, 4],
   };
   const host = makeHost();
@@ -1867,7 +1867,7 @@ for (const usePluginSource of [false, true]) {
   original.surfaceOp = 'append';
   host.emit(agent.session, original);
   const replacement = toolResult('c220', 'current result', 222);
-  replacement.surfaceOp = { op: 'replace', start: 221, end: 221 };
+  replacement.surfaceOp = { op: 'replace', startSeq: 221, endSeq: 221 };
   replacement.sourceEventSeqs = [221];
   host.emit(agent.session, replacement);
   host.emit(agent.session, turnEnd(1, { kind: 'error', error: { code: 'UPSTREAM', message: 'x' } }));
@@ -2592,7 +2592,7 @@ for (const usePluginSource of [false, true]) {
   secondResult.surfaceOp = 'append';
   host.emit(agent.session, secondResult);
   const replacement = toolResult('c201', 'different', 203);
-  replacement.surfaceOp = { op: 'replace', start: 202, end: 202 };
+  replacement.surfaceOp = { op: 'replace', startSeq: 202, endSeq: 202 };
   replacement.sourceEventSeqs = [202];
   host.emit(agent.session, replacement);
   host.emit(agent.session, toolResult('c200', 'same', 204));
@@ -2637,7 +2637,7 @@ for (const usePluginSource of [false, true]) {
     host.emit(agent.session, toolCall('read', 400 + i));
   }
   const replacement = toolResult('c300', 'same', 500);
-  replacement.surfaceOp = { op: 'replace', start: 301, end: 301 };
+  replacement.surfaceOp = { op: 'replace', startSeq: 301, endSeq: 301 };
   replacement.sourceEventSeqs = [301];
   host.emit(agent.session, replacement);
   host.emit(agent.session, toolResult('c401', 'same', 501));
@@ -2700,7 +2700,7 @@ for (const usePluginSource of [false, true]) {
   host.emit(agent.session, toolResult('c1221', 'same output', 1230));
   host.emit(agent.session, toolResult('c1222', 'same output', 1231));
   const invalidReplacement = toolResult('c1221', 'same output', 1232);
-  invalidReplacement.surfaceOp = { op: 'replace', start: 999, end: 999 };
+  invalidReplacement.surfaceOp = { op: 'replace', startSeq: 999, endSeq: 999 };
   invalidReplacement.sourceEventSeqs = [999];
   host.emit(agent.session, invalidReplacement);
   host.emit(agent.session, toolResult('c1220', 'same output', 1233));
@@ -2789,7 +2789,7 @@ for (const usePluginSource of [false, true]) {
   second.surfaceOp = 'append';
   host.emit(agent.session, second);
   const replacement = toolResult('c3102', 'progress', 3104);
-  replacement.surfaceOp = { op: 'replace', start: 3103, end: 3103 };
+  replacement.surfaceOp = { op: 'replace', startSeq: 3103, endSeq: 3103 };
   replacement.sourceEventSeqs = [3103];
   host.emit(agent.session, replacement);
   host.emit(agent.session, stepStart(1, 2, 3105));
@@ -2832,11 +2832,11 @@ for (const usePluginSource of [false, true]) {
   second.surfaceOp = 'append';
   host.emit(agent.session, second);
   const replaceFirst = toolResult('c3300', '[pruned]', 3304);
-  replaceFirst.surfaceOp = { op: 'replace', start: 3301, end: 3301 };
+  replaceFirst.surfaceOp = { op: 'replace', startSeq: 3301, endSeq: 3301 };
   replaceFirst.sourceEventSeqs = [3301];
   host.emit(agent.session, replaceFirst);
   const replaceSecond = toolResult('c3302', '[pruned]', 3305);
-  replaceSecond.surfaceOp = { op: 'replace', start: 3303, end: 3303 };
+  replaceSecond.surfaceOp = { op: 'replace', startSeq: 3303, endSeq: 3303 };
   replaceSecond.sourceEventSeqs = [3303];
   host.emit(agent.session, replaceSecond);
   host.emit(agent.session, stepStart(1, 2, 3306));
@@ -2862,7 +2862,7 @@ for (const usePluginSource of [false, true]) {
   }
   const summary = userMsg('Summary of prior tool outputs', 'summary-3406', 3406);
   summary.data.source = { kind: 'compaction' };
-  summary.surfaceOp = { op: 'replace', start: 3401, end: 3405 };
+  summary.surfaceOp = { op: 'replace', startSeq: 3401, endSeq: 3405 };
   summary.sourceEventSeqs = [3401, 3403, 3405];
   host.emit(agent.session, summary);
   host.emit(agent.session, stepStart(1, 2, 3407));

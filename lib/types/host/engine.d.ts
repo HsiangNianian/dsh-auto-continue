@@ -56,6 +56,7 @@ export declare class AutoContinueRunner {
     /** Hand-offs waiting for a live main conversation: parent -> child -> text. */
     private readonly deferredHandoffs;
     private readonly disposeSessionEvents;
+    private readonly disposeAssistantStreams;
     private readonly disposeInboxEvents;
     private disposed;
     private readonly bootScannedSessions;
@@ -186,6 +187,11 @@ export declare class AutoContinueRunner {
      * 返回 true 表示已打断。
      */
     private noteStreamWindow;
+    /**
+     * Live chunk path (0.3.0): mirrors the persisted `assistant/chunk` branch so
+     * output tracking and the intra-message stream guard see the same frames.
+     */
+    private onStreamChunk;
     private onAssistantChunk;
     /** 记录相同文本期间的一次工具调用; 返回它是否是本轮没见过的新动作。 */
     private isNewSameTextCall;

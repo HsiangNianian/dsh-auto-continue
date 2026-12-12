@@ -563,7 +563,7 @@ interface ToolResultData {
   error?: { name?: string; code?: string };
   message?: {
     source?: { kind?: string; callId?: unknown };
-    content?: Array<{ type?: string; toolCallId?: unknown; content?: unknown; isError?: boolean }>;
+    content?: ReadonlyArray<{ type?: string; toolCallId?: unknown; content?: unknown; isError?: boolean }>;
   };
 }
 
@@ -736,11 +736,16 @@ export class ToolInvocationTracker {
     const surfaceOp = event.surfaceOp;
     if (typeof surfaceOp === 'object' && surfaceOp !== null) {
       const call = this.seenCalls.get(id);
+      // 0.3.0 renamed the surface range to `startSeq` / `endSeq`; 0.2.x hosts
+      // still send `start` / `end`, so read whichever the event carries.
+      const legacy = surfaceOp as { start?: number; end?: number };
+      const surfaceStart = surfaceOp.startSeq ?? legacy.start;
+      const surfaceEnd = surfaceOp.endSeq ?? legacy.end;
       if (
-        surfaceOp.start !== surfaceOp.end ||
+        surfaceStart !== surfaceEnd ||
         call === undefined ||
         call.result === undefined ||
-        call.resultSeq !== surfaceOp.start
+        call.resultSeq !== surfaceStart
       ) {
         this.breakCorrelation(this.latest);
         return undefined;

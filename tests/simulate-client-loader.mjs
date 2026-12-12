@@ -120,9 +120,9 @@ const ctx = {
     if (event === 'locale/change') localeHandlers.add(handler);
     return () => localeHandlers.delete(handler);
   },
-  settingsScope: { bind: () => scope },
+  configForms: { get: () => scope },
   slots: {
-    inject: (name, mount) => name === 'settings.plugin.item' ? mount() : () => {},
+    inject: (name, mount) => name === 'plugins.bundle.config' ? mount() : () => {},
     register: () => () => {},
   },
 };

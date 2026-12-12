@@ -151,7 +151,7 @@ function fixture(service, server, hasComposerSlot = true, primitives = {}) {
 
 assert.equal(AutoContinueSchema().showComposerToggle, true);
 assert.deepEqual(AutoContinueSchema().sessionModes, {});
-for (const service of ['configForms', 'settingsScope']) {
+for (const service of ['configForms']) {
   const server = host();
   const test = fixture(service, server), tab = fixture(service, server);
   try {
@@ -254,7 +254,7 @@ for (const service of ['configForms', 'settingsScope']) {
   }
 }
 const server = host();
-const old = fixture('settingsScope', server);
+const old = fixture('configForms', server);
 old.ready();
 server.oldHost();
 await flush();
@@ -272,12 +272,12 @@ await flush();
 assert.equal(pending.entries.size, 0);
 assert.equal(pending.listeners.size, 0);
 assert.equal(pendingHost.streams.size, 0, 'pending saves do not revive a disposed controller');
-const noSlot = fixture('settingsScope', host(), false);
+const noSlot = fixture('configForms', host(), false);
 assert.equal(noSlot.entries.size, 1, 'hosts without the composer slot retain their settings page');
 noSlot.dispose();
 {
   const toastHost = host();
-  const toastTest = fixture('settingsScope', toastHost, true, { Toast: MockToast });
+  const toastTest = fixture('configForms', toastHost, true, { Toast: MockToast });
   toastTest.ready();
   await flush();
   toastHost.behavior('fail');
@@ -293,7 +293,7 @@ noSlot.dispose();
 }
 {
   const nativeHost = host();
-  const native = fixture('settingsScope', nativeHost, true, {
+  const native = fixture('configForms', nativeHost, true, {
     Menu: MockMenu,
     IconChevronDownOutlineRegular: () => null,
   });

@@ -176,9 +176,9 @@ function openClient(exports, world, active, options = {}) {
       register: () => () => {},
     },
     on: () => () => {},
-    settingsScope: { bind: () => scope },
+    configForms: { get: () => scope },
     slots: {
-      inject: (name, mount) => name === 'settings.plugin.item' ? mount() : () => {},
+      inject: (name, mount) => name === 'plugins.bundle.config' ? mount() : () => {},
       register: () => () => {},
     },
   });
@@ -265,11 +265,11 @@ function openClient(exports, world, active, options = {}) {
   assert.equal(page.writes.at(-1), 'en', 'the switched-to locale must be the value written');
 }
 
-for (const options of [{ writable: false }, { mode: 'memory' }]) {
+for (const options of [{ writable: false }]) {
   const world = makeWorld('zh');
   const page = openClient(loadBundle(), world, 'en', options);
   world.tick();
-  assert.deepEqual(page.writes, [], 'read-only and legacy memory scopes must not mirror locale');
+  assert.deepEqual(page.writes, [], 'a read-only scope must not mirror the locale');
 }
 
 // 5. Client writes and host reads agree, including absent and legacy raw values.

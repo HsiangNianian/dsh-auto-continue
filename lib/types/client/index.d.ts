@@ -33,7 +33,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
         'auto-continue': SettingsCardKey;
     }
 }
-/** Settings services are injected separately: neither exists in every DSH cohort. */
+/** Settings services are injected separately: not every DSH cohort serves them. */
 export declare const inject: string[];
 export { pausedSessions, readTodayStats, readRecoveryAttempts, resetTodayStats, unpauseSession, } from './bridge.ts';
 /**

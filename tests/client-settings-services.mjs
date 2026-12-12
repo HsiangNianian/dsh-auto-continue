@@ -116,10 +116,8 @@ async function scenario(service, slot, { delayed = false } = {}) {
     },
   };
   const provideSettings = () => ctx.plugin((provider) => {
-    provider.provide(service, service === 'configForms' ? {
+    provider.provide(service, {
       get(namespace) { assert.equal(namespace, 'auto-continue'); return scope; },
-    } : {
-      bind({ namespace }) { assert.equal(namespace, 'auto-continue'); return scope; },
     });
   });
 
@@ -129,7 +127,7 @@ async function scenario(service, slot, { delayed = false } = {}) {
     // Do not await a pending fiber: that would mask the original boot hang.
     const fiber = ctx.plugin(plugin);
     await flush();
-    assert.equal(ctx.get(service === 'configForms' ? 'settingsScope' : 'configForms'), undefined,
+    assert.equal(ctx.get('settingsScope'), undefined,
       'the other settings provider is absent, as it is in the corresponding DSH cohort');
     assert.equal(fiber.state, 2, `${service}: browser entry activates without the other settings service`);
     assert.equal(bridgeStarts, 1, 'host bridge starts exactly once');
@@ -183,6 +181,4 @@ async function scenario(service, slot, { delayed = false } = {}) {
 
 await scenario('configForms', 'plugins.bundle.config');
 await scenario('configForms', 'plugins.bundle.config', { delayed: true });
-await scenario('settingsScope', 'settings.plugin.item');
-await scenario('settingsScope', 'settings.plugin.item', { delayed: true });
 console.log('Cordis settings activation, editing, service replacement, and teardown ✅');

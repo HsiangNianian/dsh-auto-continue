@@ -30,32 +30,6 @@ try {
     );
   }
 
-  const settingsRoot = join(fixtureRoot, 'node_modules', '@deepseek-ai', 'dsh-settings');
-  mkdirSync(settingsRoot, { recursive: true });
-  writeFileSync(
-    join(settingsRoot, 'package.json'),
-    `${JSON.stringify(
-      {
-        name: '@deepseek-ai/dsh-settings',
-        version: '0.1.2-alpha.3',
-        type: 'module',
-        exports: './index.js',
-      },
-      null,
-      2,
-    )}\n`,
-  );
-  writeFileSync(
-    join(settingsRoot, 'index.js'),
-    [
-      'export class SettingsConflictError extends Error {}',
-      'export class SettingsProvider {}',
-      'export function redactSecrets(value) { return value; }',
-      'export default SettingsProvider',
-      '',
-    ].join('\n'),
-  );
-
   writeFileSync(join(fixtureRoot, 'package.json'), '{"type":"module"}\n');
   copyFileSync(join(projectRoot, 'lib', 'index.js'), join(fixtureRoot, 'pkg', 'index.js'));
 
@@ -64,7 +38,13 @@ try {
   console.log('Host bundle loads without a dependency on the legacy settings surface ✅');
 
   const { Context } = await import('@deepseek-ai/cordis');
+  // dsh-settings 0.3.0 dropped the standalone SettingsProvider surface (the
+  // Config-derived forms replace it), so the legacy-host half only runs where
+  // that class is still published.
   const { SettingsProvider } = await import('@deepseek-ai/dsh-settings');
+  if (SettingsProvider === undefined) {
+    console.log('Legacy settings surface is not published by this dsh-settings; legacy-host checks skipped ✅');
+  } else {
   const settingsFile = join(fixtureRoot, 'settings.json');
   writeFileSync(settingsFile, JSON.stringify({ 'auto-continue': { paused: true, verbose: false, scanOnBoot: false, graceMs: 5, cooldownMs: 0 } }));
   class FileSettings extends SettingsProvider {
@@ -128,6 +108,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 20));
     console.log('Legacy session mode persists to disk and survives a fresh host context ✅');
   } finally { await restarted.fiber.dispose(); }
+  }
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
 }

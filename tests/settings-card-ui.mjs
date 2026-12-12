@@ -110,9 +110,9 @@ const ctx = {
     },
   },
   on: () => () => {},
-  settingsScope: { bind: () => scope },
+  configForms: { get: () => scope },
   slots: {
-    inject: (name, mount) => name === 'settings.plugin.item' ? mount() : () => {},
+    inject: (name, mount) => name === 'plugins.bundle.config' ? mount() : () => {},
     register(spec, component) {
       Card = component;
       face = spec.inject();
