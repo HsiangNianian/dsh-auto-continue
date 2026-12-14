@@ -4,7 +4,7 @@
 
 ### Added
 
-- **DSH 0.3.0 support**: 0.23.0 does not load on DSH 0.3.0. The host bundle now builds against the 0.3.0 packages, settings mount through the configuration-form service on the bundle's own page, and the in-message stream guard reads live `agent/assistant-stream` frames ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108), thanks @abworks-dev)
+- **DSH 0.3.0 support**: DSH 0.3.0 refuses to install 0.23.0, whose `peerDependencies` stop at 0.2. The host bundle now builds against the 0.3.0 packages, settings mount through the configuration-form service on the bundle's own page, and the in-message stream guard reads live `agent/assistant-stream` frames ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108), thanks @abworks-dev)
 
 ### Fixed
 
