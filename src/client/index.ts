@@ -15,10 +15,8 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client';
-// Type-only: pulls the settings-surface SlotMap merge and ctx.settingsScope.
+// Type-only: pulls the configuration-form Context merge (ctx.configForms).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client';
-// Type-only: pulls the `settings.plugin.item` SlotMap merge.
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client';
 import { resolveLocale, type AutoContinueSettings } from '../shared/core.ts';
 import { en, ja, ru, zh, type SettingsCardKey } from './locales.ts';
 import {
@@ -44,6 +42,15 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       kind: 'list';
       scope: 'session';
     };
+    /**
+     * DSH 0.1.6 and earlier: one plugin's card in the settings page's plugin
+     * section. Declared here because 0.3.0 no longer ships the package that typed it.
+     */
+    'settings.plugin.item': {
+      kind: 'keyed';
+      scope: 'root';
+      owner: { children?: never };
+    };
     /** DSH 0.1.7's bundle configuration seat; only the owner props we consume. */
     'plugins.bundle.config': {
       kind: 'keyed';
@@ -57,12 +64,17 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-/** Shared subset of DSH 0.1.7's provider, without a new runtime dependency. */
-type ConfigFormsContext = ClientContext & {
-  configForms: { get<T>(entryId: string): SettingsScope<T> };
-};
+/**
+ * DSH 0.1.6 and earlier serve settings through `settingsScope`; 0.1.7 replaced it
+ * with `configForms`. Typed here because 0.3.0 no longer ships its declaration.
+ */
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    settingsScope: { bind<T>(options: { namespace: string }): SettingsScope<T> };
+  }
+}
 
-/** Settings services are injected separately: neither exists in every DSH cohort. */
+/** Settings services are injected separately: not every DSH cohort serves them. */
 export const inject = ['slots', 'locale'];
 
 // 浏览器侧辅助(设置卡片用): 桥状态读取与暂停解除。
@@ -88,15 +100,15 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, 'ja', ja), 'auto-continue: japanese dictionary');
   ctx.effect(() => startBridge(), 'auto-continue: host bridge');
 
-  // Cordis waits for ALL top-level dependencies. Requiring settingsScope here
-  // would leave DSH 0.1.7 pending forever; requiring configForms breaks older
-  // hosts. Separate child fibers also follow late providers and their teardown.
+  // Cordis waits for ALL top-level dependencies. `settingsScope` exists only on
+  // DSH 0.1.6 and earlier, `configForms` only from 0.1.7: requiring either one at
+  // the top level would leave the other cohorts pending forever. Separate child
+  // fibers also follow late providers and their teardown.
   ctx.inject(['settingsScope'], (settingsCtx) => {
     mountSettings(settingsCtx, settingsCtx.settingsScope.bind<AutoContinueSettings>({ namespace: SETTINGS_NS }));
   });
   ctx.inject(['configForms'], (settingsCtx) => {
-    const forms = (settingsCtx as ConfigFormsContext).configForms;
-    mountSettings(settingsCtx, forms.get<AutoContinueSettings>(SETTINGS_NS));
+    mountSettings(settingsCtx, settingsCtx.configForms.get<AutoContinueSettings>(SETTINGS_NS));
   });
 }
 
@@ -166,8 +178,9 @@ function mountSettings(ctx: ClientContext, scope: SettingsScope<AutoContinueSett
     ),
   );
 
-  // Slot injection waits for the matching UI declaration. Keep the old
-  // settings card and the new bundle page independent of service migration.
+  // Slot injection waits for the matching UI declaration, so each seat only
+  // mounts on the cohort that declares it: `settings.plugin.item` on DSH 0.1.6
+  // and earlier, `plugins.bundle.config` from 0.1.7 (the only one left in 0.3.0).
   ctx.slots.inject('settings.plugin.item', () =>
     ctx.slots.register(
       {

@@ -256,7 +256,7 @@ interface ToolResultData {
             kind?: string;
             callId?: unknown;
         };
-        content?: Array<{
+        content?: ReadonlyArray<{
             type?: string;
             toolCallId?: unknown;
             content?: unknown;

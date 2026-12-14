@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.24.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.0) — 2026-12-14
+
+### Added
+
+- **DSH 0.3.0 support**: DSH 0.3.0 refuses to install 0.23.0, whose `peerDependencies` stop at 0.2. The host bundle now builds against the 0.3.0 packages, settings mount through the configuration-form service on the bundle's own page, and the in-message stream guard reads live `agent/assistant-stream` frames ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108), thanks @abworks-dev)
+
+### Fixed
+
+- The in-message stream guard only read `assistant/chunk` session events, which newer hosts no longer record (0.2.2-rc.1 already streamed chunks live only), so it never saw streamed text there. It now reads the live frames, and still handles recorded `assistant/chunk` events on hosts that write them ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108))
+
+### Changed
+
+- The last recorded `request/header` is read directly instead of through `foldRequestHeader`, which `@deepseek-ai/dsh-session` 0.3.0 no longer exports. Tool-result surface ranges are read as `startSeq` / `endSeq`, falling back to the older `start` / `end`
+- `package.json` declares `engines`: Node 22.19 or newer, DSH 0.1.0-rc.7 up to (not including) 0.4.0
+- The settings entry points for DSH 0.1.6 and earlier (`settingsScope` and the `settings.plugin.item` card) stay; each host mounts only the one it declares
+
+[Upgrade instructions and validation](docs/releases/v0.24.0.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.23.0...v0.24.0)
+
 ## [0.23.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.23.0) — 2026-12-11
 
 ### Changed

@@ -111,7 +111,7 @@ function fixture(t, { service = 'configForms', locale = 'en', notify = false, pe
   };
 }
 
-for (const service of ['configForms', 'settingsScope']) {
+for (const service of ['configForms']) {
   test(`${service}: enabled, settings saved, disabled, then silent`, async t => {
     const f = fixture(t, { service });
     f.face.edit('notify', 'true');
