@@ -42,6 +42,15 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       kind: 'list';
       scope: 'session';
     };
+    /**
+     * DSH 0.1.6 and earlier: one plugin's card in the settings page's plugin
+     * section. Declared here because 0.3.0 no longer ships the package that typed it.
+     */
+    'settings.plugin.item': {
+      kind: 'keyed';
+      scope: 'root';
+      owner: { children?: never };
+    };
     /** DSH 0.1.7's bundle configuration seat; only the owner props we consume. */
     'plugins.bundle.config': {
       kind: 'keyed';
@@ -52,6 +61,16 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     /** auto-continue settings-card copy. */
     'auto-continue': SettingsCardKey;
+  }
+}
+
+/**
+ * DSH 0.1.6 and earlier serve settings through `settingsScope`; 0.1.7 replaced it
+ * with `configForms`. Typed here because 0.3.0 no longer ships its declaration.
+ */
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    settingsScope: { bind<T>(options: { namespace: string }): SettingsScope<T> };
   }
 }
 
@@ -81,10 +100,13 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, 'ja', ja), 'auto-continue: japanese dictionary');
   ctx.effect(() => startBridge(), 'auto-continue: host bridge');
 
-  // Cordis waits for ALL top-level dependencies, and `configForms` only exists
-  // on hosts that serve configuration forms; a child fiber follows the late
-  // provider instead of stalling the whole plugin. Older hosts keep their own
-  // settings service path (see `mountSettings`'s scope contract).
+  // Cordis waits for ALL top-level dependencies. `settingsScope` exists only on
+  // DSH 0.1.6 and earlier, `configForms` only from 0.1.7: requiring either one at
+  // the top level would leave the other cohorts pending forever. Separate child
+  // fibers also follow late providers and their teardown.
+  ctx.inject(['settingsScope'], (settingsCtx) => {
+    mountSettings(settingsCtx, settingsCtx.settingsScope.bind<AutoContinueSettings>({ namespace: SETTINGS_NS }));
+  });
   ctx.inject(['configForms'], (settingsCtx) => {
     mountSettings(settingsCtx, settingsCtx.configForms.get<AutoContinueSettings>(SETTINGS_NS));
   });
@@ -156,9 +178,20 @@ function mountSettings(ctx: ClientContext, scope: SettingsScope<AutoContinueSett
     ),
   );
 
-  // Slot injection waits for the matching UI declaration. 0.3.0 removed the
-  // per-plugin settings-section seat; the bundle's own configuration page is
-  // the remaining entry point.
+  // Slot injection waits for the matching UI declaration, so each seat only
+  // mounts on the cohort that declares it: `settings.plugin.item` on DSH 0.1.6
+  // and earlier, `plugins.bundle.config` from 0.1.7 (the only one left in 0.3.0).
+  ctx.slots.inject('settings.plugin.item', () =>
+    ctx.slots.register(
+      {
+        name: 'settings.plugin.item',
+        key: SETTINGS_NS,
+        locale: NS,
+        inject: () => controller.inject(),
+      },
+      AutoContinueSettingsCard,
+    ),
+  );
   ctx.slots.inject('plugins.bundle.config', () =>
     ctx.slots.register(
       {

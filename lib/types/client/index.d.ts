@@ -12,12 +12,24 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import { type SettingsCardKey } from './locales.ts';
+import type { SettingsScope } from './dsh-store-compat.ts';
 declare module '@deepseek-ai/dsh-client-ui-slots' {
     interface SlotMap {
         /** Official compact composer tools; never occupy the resident single slot. */
         'conversation.input.left': {
             kind: 'list';
             scope: 'session';
+        };
+        /**
+         * DSH 0.1.6 and earlier: one plugin's card in the settings page's plugin
+         * section. Declared here because 0.3.0 no longer ships the package that typed it.
+         */
+        'settings.plugin.item': {
+            kind: 'keyed';
+            scope: 'root';
+            owner: {
+                children?: never;
+            };
         };
         /** DSH 0.1.7's bundle configuration seat; only the owner props we consume. */
         'plugins.bundle.config': {
@@ -31,6 +43,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     interface LocaleNamespaceMap {
         /** auto-continue settings-card copy. */
         'auto-continue': SettingsCardKey;
+    }
+}
+/**
+ * DSH 0.1.6 and earlier serve settings through `settingsScope`; 0.1.7 replaced it
+ * with `configForms`. Typed here because 0.3.0 no longer ships its declaration.
+ */
+declare module '@deepseek-ai/cordis' {
+    interface Context {
+        settingsScope: {
+            bind<T>(options: {
+                namespace: string;
+            }): SettingsScope<T>;
+        };
     }
 }
 /** Settings services are injected separately: not every DSH cohort serves them. */

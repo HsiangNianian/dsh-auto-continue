@@ -1,21 +1,20 @@
 # Changelog
 
-## [0.24.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.0) — 2026-12-13
+## [0.24.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.0) — 2026-12-14
 
 ### Added
 
-- **DSH 0.3.0 support**: the settings card mounts through the new configuration-form service and the bundle's own configuration page, and the streaming-text guard reads chunks from the live `agent/assistant-stream` channel. Hosts from 0.1.7 to 0.2.2 keep working on their own paths
+- **DSH 0.3.0 support**: 0.23.0 does not load on DSH 0.3.0. The host bundle now builds against the 0.3.0 packages, settings mount through the configuration-form service on the bundle's own page, and the in-message stream guard reads live `agent/assistant-stream` frames ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108), thanks @abworks-dev)
+
+### Fixed
+
+- The in-message stream guard only read `assistant/chunk` session events, which newer hosts no longer record (0.2.2-rc.1 already streamed chunks live only), so it never saw streamed text there. It now reads the live frames, and still handles recorded `assistant/chunk` events on hosts that write them ([#108](https://github.com/HsiangNianian/dsh-auto-continue/pull/108))
 
 ### Changed
 
-- Settings are read through `ctx.configForms.get()` instead of `ctx.settingsScope.bind()`, and the card is injected into `plugins.bundle.config` — 0.3.0 removed the per-plugin `settings.plugin.item` seat
-- 0.3.0 no longer records `assistant/chunk` events in the session log. Live chunks now come from `agent/assistant-stream` frames; persisted `assistant/chunk` events are still handled for 0.2.x hosts
-- `foldRequestHeader` is no longer exported by `@deepseek-ai/dsh-session`; the last recorded `request/header` is read directly, which is the only field the callers used
-- `@deepseek-ai/dsh-error` is a devDependency now, so the host bundle resolves on 0.3.0
-
-### Compatibility
-
-- Verified on DSH 0.3.0 alongside 0.2.2-rc.1 and older cohorts. Requires DSH 0.1.0-rc.7 or newer, below 0.4.0
+- The last recorded `request/header` is read directly instead of through `foldRequestHeader`, which `@deepseek-ai/dsh-session` 0.3.0 no longer exports. Tool-result surface ranges are read as `startSeq` / `endSeq`, falling back to the older `start` / `end`
+- `package.json` declares `engines`: Node 22.19 or newer, DSH 0.1.0-rc.7 up to (not including) 0.4.0
+- The settings entry points for DSH 0.1.6 and earlier (`settingsScope` and the `settings.plugin.item` card) stay; each host mounts only the one it declares
 
 [Upgrade instructions and validation](docs/releases/v0.24.0.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.23.0...v0.24.0)
 

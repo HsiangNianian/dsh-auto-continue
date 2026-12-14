@@ -30,6 +30,8 @@ try {
   // entire bundle before either the host engine or the client can activate.
   const oldManifest = structuredClone(manifest);
   oldManifest.peerDependencies['@deepseek-ai/dsh-settings'] = '^0.1.0-rc.7 || ^0.1.7-0';
+  // Old releases had no `engines.dsh`; with it the gate decides by that range instead.
+  delete oldManifest.engines;
   writeFileSync(join(bundle, 'package.json'), JSON.stringify(oldManifest));
   const rejected = load();
   assert.equal(rejected.layers.length, 0);
@@ -43,10 +45,10 @@ try {
   assert.equal(accepted.layers.length, 1);
   assert.equal(accepted.layers[0].packageName, manifest.name);
   assert.ok(accepted.layers[0].patches.length > 0, 'the host plugin row is admitted');
-  for (const version of ['0.1.0-rc.7', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0', '0.2.1-alpha.1']) {
+  for (const version of ['0.1.0-rc.7', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0', '0.2.1-alpha.1', '0.3.0-rc.1', '0.3.0']) {
     assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined, version);
   }
-  assert.ok(evaluatePluginCompatibility(manifest, {}, '0.3.0'), 'future minor versions need review');
+  assert.ok(evaluatePluginCompatibility(manifest, {}, '0.4.0'), 'future minor versions need review');
   console.log(`DSH ${runtimeVersion} profile admission, optional-peer rejection and supported versions ✅`);
 } finally {
   rmSync(fixture, { recursive: true, force: true });

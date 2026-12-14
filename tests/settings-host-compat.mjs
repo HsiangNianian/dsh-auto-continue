@@ -15,6 +15,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const testsRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(testsRoot, '..');
 const fixtureRoot = mkdtempSync(join(tmpdir(), 'auto-continue-settings-compat-'));
+// Without an argument the project's own (current) DSH packages are used. `0.1.2` runs
+// against tests/fixtures/dsh-0.1.2, the last cohort whose dsh-settings publishes the
+// legacy SettingsProvider, so the legacy-host half keeps running (test:runtime).
+const cohort = process.argv[2];
+const modulesRoot = cohort === undefined
+  ? join(projectRoot, 'node_modules')
+  : join(testsRoot, 'fixtures', `dsh-${cohort}`, 'node_modules');
+const load = (name) => import(pathToFileURL(join(modulesRoot, '@deepseek-ai', name, 'lib', 'index.js')).href);
 
 try {
   mkdirSync(join(fixtureRoot, 'pkg'), { recursive: true });
@@ -24,7 +32,7 @@ try {
     // A Windows directory symlink needs SeCreateSymbolicLinkPrivilege; a junction
     // gives the same resolution without it, and the type is ignored on POSIX.
     symlinkSync(
-      join(projectRoot, 'node_modules', '@deepseek-ai', packageName),
+      join(modulesRoot, '@deepseek-ai', packageName),
       join(fixtureRoot, 'node_modules', '@deepseek-ai', packageName),
       'junction',
     );
@@ -37,13 +45,13 @@ try {
   assert.equal(typeof loaded.apply, 'function');
   console.log('Host bundle loads without a dependency on the legacy settings surface ✅');
 
-  const { Context } = await import('@deepseek-ai/cordis');
-  // dsh-settings 0.3.0 dropped the standalone SettingsProvider surface (the
+  const { Context } = await load('cordis');
+  // dsh-settings dropped the standalone SettingsProvider after 0.1.2 (the
   // Config-derived forms replace it), so the legacy-host half only runs where
-  // that class is still published.
-  const { SettingsProvider } = await import('@deepseek-ai/dsh-settings');
+  // that class is still published: pass `0.1.2` to run it.
+  const { SettingsProvider } = await load('dsh-settings');
   if (SettingsProvider === undefined) {
-    console.log('Legacy settings surface is not published by this dsh-settings; legacy-host checks skipped ✅');
+    console.log('Legacy settings surface is not published by this dsh-settings; legacy-host checks run with `0.1.2` ✅');
   } else {
   const settingsFile = join(fixtureRoot, 'settings.json');
   writeFileSync(settingsFile, JSON.stringify({ 'auto-continue': { paused: true, verbose: false, scanOnBoot: false, graceMs: 5, cooldownMs: 0 } }));
