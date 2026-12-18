@@ -79,6 +79,8 @@ To update, let running work finish, stop DSH, run the same command again, then r
 | 0.1.7-rc.2 | 0.11.9 or newer | **Plugins → dsh-client-auto-continue** |
 | Older hosts with the legacy settings API | legacy UI | **Settings → Plugins → Plugin configuration** |
 
+On DSH 0.3 the **Settings** page has no auto-continue card: open **Plugins** in the main sidebar and select **dsh-client-auto-continue** ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)).
+
 DSH 0.1.0-rc.6 and earlier are not supported. Plugin 0.11.9 and 0.12.0 are rejected by DSH 0.2.0-rc.1's version check ([#50](https://github.com/HsiangNianian/dsh-auto-continue/issues/50)). The desktop app's version is not the DSH runtime version; check the runtime (`dsh --version` for the CLI).
 
 <details>

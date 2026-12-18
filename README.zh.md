@@ -79,6 +79,8 @@ dsh web
 | 0.1.7-rc.2 | 0.11.9 及以上 | **插件 → dsh-client-auto-continue** |
 | 仅有旧版设置 API 的宿主 | 旧版界面 | **设置 → 插件 → 插件配置** |
 
+DSH 0.3 的 **设置** 页面里没有 auto-continue 卡片：请从主侧边栏打开 **插件**，选择 **dsh-client-auto-continue**([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110))。
+
 不支持 DSH 0.1.0-rc.6 及更早版本。插件 0.11.9 和 0.12.0 会被 DSH 0.2.0-rc.1 的版本检查拦下([#50](https://github.com/HsiangNianian/dsh-auto-continue/issues/50))。桌面应用的版本号不是 DSH 内核版本，请以内核版本为准(CLI 可运行 `dsh --version`)。
 
 <details>

@@ -79,6 +79,8 @@ dsh web
 | 0.1.7-rc.2 | 0.11.9 以降 | **Plugins → dsh-client-auto-continue** |
 | 旧来の設定 API を持つ古いホスト | 旧 UI | **Settings → Plugins → Plugin configuration** |
 
+DSH 0.3 では **Settings** ページに auto-continue のカードはありません。メインサイドバーの **Plugins** を開き、**dsh-client-auto-continue** を選んでください（[#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)）。
+
 DSH 0.1.0-rc.6 以前はサポートしていません。プラグイン 0.11.9 と 0.12.0 は DSH 0.2.0-rc.1 のバージョンチェックで拒否されます（[#50](https://github.com/HsiangNianian/dsh-auto-continue/issues/50)）。デスクトップアプリのバージョンは DSH ランタイムのバージョンではありません。ランタイムのバージョンを確認してください（CLI なら `dsh --version`）。
 
 <details>
