@@ -54,6 +54,9 @@ import {
 } from '../shared/core.ts';
 import { probeConnectivity, type ConnectivityProbe } from './connectivity.ts';
 
+/** The part of a live agent's inbox the stale-continuation sweep uses. */
+type AgentInbox = { readonly nextTurn: readonly { readonly id: string }[]; remove(id: string): boolean };
+
 const NOTICE_COPY = {
   zh: {
     notContinuedTitle: 'dsh-auto-continue: 请处理会话错误',
@@ -677,6 +680,13 @@ export class AutoContinueRunner {
   private readonly noticeListeners = new Set<() => void>();
   private readonly stateListeners = new Set<() => void>();
   private readonly prioritizedFollowups = new Set<string>();
+  /**
+   * The last continuation this plugin queued per session. A host that fails a turn
+   * before recording its user message puts that message back in the next-turn
+   * queue; a later retry would otherwise leave it there to start a second turn
+   * after recovery succeeds (#111). Matched by ID, never by text.
+   */
+  private readonly lastContinuation = new Map<SessionId, string>();
   /** In-flight cold-resume calls, aborted when the plugin unloads. */
   private readonly reviveControllers = new Set<AbortController>();
   /** Hand-offs waiting for a live main conversation: parent -> child -> text. */
@@ -720,6 +730,28 @@ export class AutoContinueRunner {
   private readonly stopStoredSweep = new AbortController();
   /** 并发的断网挂起共用同一次连通性检测。 */
   private connectivityCheck: Promise<boolean> | undefined;
+
+  /**
+   * Before a new continuation goes out, take this plugin's previous one off the
+   * next-turn queue if it is still there: one recovery keeps one effective
+   * continuation (#111). Only that message ID is removed; user messages stay,
+   * whatever their text.
+   */
+  private dropStaleContinuation(sessionId: SessionId, inbox: AgentInbox): void {
+    const id = this.lastContinuation.get(sessionId);
+    if (id === undefined) return;
+    this.lastContinuation.delete(sessionId);
+    if (!inbox.nextTurn.some(message => message.id === id)) return;
+    try {
+      if (inbox.remove(id)) this.log(`移除 ${sessionId} 队列中残留的旧续跑消息 ${id}`);
+    } catch (error) {
+      console.error(
+        `[auto-continue] 移除残留续跑消息失败 ${sessionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 
   /**
    * @param ctx - host plugin context (agents registry, session events).
@@ -928,6 +960,7 @@ export class AutoContinueRunner {
     this.reviveControllers.clear();
     this.deferredHandoffs.clear();
     this.prioritizedFollowups.clear();
+    this.lastContinuation.clear();
     for (const state of this.states.values()) {
       if (state.pendingTimer !== undefined) clearTimeout(state.pendingTimer);
       if (state.loopRetryTimer !== undefined) clearTimeout(state.loopRetryTimer);
@@ -2269,6 +2302,7 @@ export class AutoContinueRunner {
         source: { kind: config.usePluginSource ? AUTO_CONTINUE_SOURCE_KIND : 'user' },
       });
       // `followup` may publish the matching session event synchronously.
+      this.dropStaleContinuation(sessionId, agent.inbox);
       trackPendingEcho(state, message.id);
       if (agent.inbox.nextTurn.length > 0) this.prioritizedFollowups.add(message.id);
       try {
@@ -2279,6 +2313,7 @@ export class AutoContinueRunner {
       } finally {
         this.prioritizedFollowups.delete(message.id);
       }
+      this.lastContinuation.set(sessionId, message.id);
       const now = Date.now();
       // The continuation is on the wire: the session is recovering itself until a
       // successful turn ends or the user intervenes. Child hand-offs read this.

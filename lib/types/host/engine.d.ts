@@ -51,6 +51,13 @@ export declare class AutoContinueRunner {
     private readonly noticeListeners;
     private readonly stateListeners;
     private readonly prioritizedFollowups;
+    /**
+     * The last continuation this plugin queued per session. A host that fails a turn
+     * before recording its user message puts that message back in the next-turn
+     * queue; a later retry would otherwise leave it there to start a second turn
+     * after recovery succeeds (#111). Matched by ID, never by text.
+     */
+    private readonly lastContinuation;
     /** In-flight cold-resume calls, aborted when the plugin unloads. */
     private readonly reviveControllers;
     /** Hand-offs waiting for a live main conversation: parent -> child -> text. */
@@ -94,6 +101,13 @@ export declare class AutoContinueRunner {
     private readonly stopStoredSweep;
     /** 并发的断网挂起共用同一次连通性检测。 */
     private connectivityCheck;
+    /**
+     * Before a new continuation goes out, take this plugin's previous one off the
+     * next-turn queue if it is still there: one recovery keeps one effective
+     * continuation (#111). Only that message ID is removed; user messages stay,
+     * whatever their text.
+     */
+    private dropStaleContinuation;
     /**
      * @param ctx - host plugin context (agents registry, session events).
      * @param getConfig - read the current resolved configuration (entry config).

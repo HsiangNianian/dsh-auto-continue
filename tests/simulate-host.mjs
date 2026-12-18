@@ -1259,6 +1259,32 @@ const reasoningOnlyMsg = (seq, turn = 1) => ({
   await sleep(50);
 }
 
+// ---------- 测试 1g2: 失败回合放回队列的旧续跑不会在恢复后再启动一轮 (#111) ----------
+{
+  console.log('测试 1g2: 宿主把失败回合的续跑放回队列 → 重试时移除旧续跑, 用户「继续」保留');
+  const userContinue = { id: 'user-continue', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '继续' }] };
+  const host = startPlugin({ scanOnBoot: false, graceMs: 10, cooldownMs: 0 });
+  const agent = host.makeAgent('s1');
+  await sleep(50);
+  host.emit(agent.session, turnEnd(1, { kind: 'error', error: { code: 'UPSTREAM', message: 'boom' } }));
+  await sleep(100);
+  const first = agent.followups[0];
+  check('第一次续跑 A 已发出', first !== undefined && agent.claimed[0] === first);
+  // The host fails A's turn before recording it and puts A back; the user queues "继续" too.
+  agent.inbox.append('next-turn', first);
+  agent.inbox.append('next-turn', userContinue);
+  host.emit(agent.session, turnEnd(2, { kind: 'error', error: { code: 'ENOSPC', message: 'no space left on device, write' } }));
+  await sleep(100);
+  const second = agent.followups[1];
+  check('重试续跑 B 是新消息', second !== undefined && second.id !== first.id);
+  check('B 先被宿主领取', agent.claimed[1] === second);
+  check(
+    '旧续跑 A 已移出队列, 用户的「继续」原样保留一次',
+    agent.inbox.nextTurn.length === 1 && agent.inbox.nextTurn[0] === userContinue,
+  );
+  await sleep(50);
+}
+
 // ---------- 测试 1h: 消息来源开关 ----------
 {
   console.log('测试 1h: 开启插件来源后再关闭 → 后续消息恢复用户来源');
