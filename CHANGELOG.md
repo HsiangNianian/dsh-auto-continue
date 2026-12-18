@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.1](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.1) — 2026-12-18
+
+### Fixed
+
+- A continuation that failed before the host recorded it went back into the next-turn queue, and the retry queued a new one ahead of it. After the retry succeeded, the old one started another turn with no new input or failure. Before sending a continuation, the plugin now removes its previous one if it is still queued. It matches by message ID, so a queued user message is never touched, even if its text is also "继续" ([#111](https://github.com/HsiangNianian/dsh-auto-continue/issues/111), thanks @LinLin00000000)
+
+### Docs
+
+- On DSH 0.3 the settings card is on **Plugins → dsh-client-auto-continue**, not the **Settings** page; every README now says so under the compatibility table ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110), thanks @sam920)
+
+[Upgrade instructions and validation](docs/releases/v0.24.1.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.24.0...v0.24.1)
+
 ## [0.24.0](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.0) — 2026-12-14
 
 ### Added
