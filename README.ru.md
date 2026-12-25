@@ -73,13 +73,16 @@ dsh web
 
 | Среда DSH | Версия плагина | Где настройки |
 | --- | --- | --- |
+| 0.4.0-alpha.1 и новее | Без верхней границы (`engines.dsh: ">=0.1.0-rc.7"`); проверка допуска профиля пройдена на 0.4.0-alpha.1 | **Plugins → dsh-client-auto-continue** |
 | 0.3.0-rc.1, 0.3.0 | 0.24.1 проверена | **Plugins → dsh-client-auto-continue** |
 | 0.2.2-rc.1, 0.2.1-rc.2, 0.2.1-alpha.1 | 0.23.0 проверена | **Plugins → dsh-client-auto-continue** |
 | 0.2.0-rc.1 | 0.12.1 и новее | **Plugins → dsh-client-auto-continue** |
 | 0.1.7-rc.2 | 0.11.9 и новее | **Plugins → dsh-client-auto-continue** |
 | Старые хосты с устаревшим API настроек | старый интерфейс | **Settings → Plugins → Plugin configuration** |
 
-В DSH 0.3 на странице **Settings** карточки auto-continue нет: откройте **Plugins** в главной боковой панели и выберите **dsh-client-auto-continue** ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)).
+В DSH 0.3 и новее (включая 0.4.0-alpha.1+) на странице **Settings** карточки auto-continue нет: откройте **Plugins** в главной боковой панели и выберите **dsh-client-auto-continue** ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)).
+
+Пакет объявляет `engines.dsh: ">=0.1.0-rc.7"` без верхней границы версии, чтобы обновления DSH не отключали плагин с ошибкой `incompatible-version` ([#114](https://github.com/HsiangNianian/dsh-auto-continue/issues/114)). Если будущий релиз DSH сломает отдельную функцию, плагин можно временно отключить до выхода исправления.
 
 DSH 0.1.0-rc.6 и более ранние версии не поддерживаются. Плагин 0.11.9 и 0.12.0 не проходят проверку версии в DSH 0.2.0-rc.1 ([#50](https://github.com/HsiangNianian/dsh-auto-continue/issues/50)). Версия десктопного приложения не совпадает с версией среды DSH; ориентируйтесь на версию среды (для CLI — `dsh --version`).
 

@@ -73,13 +73,16 @@ To update, let running work finish, stop DSH, run the same command again, then r
 
 | DSH runtime | Plugin version | Settings location |
 | --- | --- | --- |
+| 0.4.0-alpha.1 and newer | Uncapped (`engines.dsh: ">=0.1.0-rc.7"`); profile gate verified on 0.4.0-alpha.1 | **Plugins → dsh-client-auto-continue** |
 | 0.3.0-rc.1, 0.3.0 | 0.24.1 verified | **Plugins → dsh-client-auto-continue** |
 | 0.2.2-rc.1, 0.2.1-rc.2, 0.2.1-alpha.1 | 0.23.0 verified | **Plugins → dsh-client-auto-continue** |
 | 0.2.0-rc.1 | 0.12.1 or newer | **Plugins → dsh-client-auto-continue** |
 | 0.1.7-rc.2 | 0.11.9 or newer | **Plugins → dsh-client-auto-continue** |
 | Older hosts with the legacy settings API | legacy UI | **Settings → Plugins → Plugin configuration** |
 
-On DSH 0.3 the **Settings** page has no auto-continue card: open **Plugins** in the main sidebar and select **dsh-client-auto-continue** ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)).
+On DSH 0.3 and newer (including 0.4.0-alpha.1+), the **Settings** page has no auto-continue card: open **Plugins** in the main sidebar and select **dsh-client-auto-continue** ([#110](https://github.com/HsiangNianian/dsh-auto-continue/issues/110)).
+
+The package declares `engines.dsh: ">=0.1.0-rc.7"` with no upper version cap so future DSH upgrades load the plugin instead of rejecting it as `incompatible-version` ([#114](https://github.com/HsiangNianian/dsh-auto-continue/issues/114)). If a future DSH release breaks a specific feature, you can temporarily disable the plugin until a fix ships.
 
 DSH 0.1.0-rc.6 and earlier are not supported. Plugin 0.11.9 and 0.12.0 are rejected by DSH 0.2.0-rc.1's version check ([#50](https://github.com/HsiangNianian/dsh-auto-continue/issues/50)). The desktop app's version is not the DSH runtime version; check the runtime (`dsh --version` for the CLI).
 

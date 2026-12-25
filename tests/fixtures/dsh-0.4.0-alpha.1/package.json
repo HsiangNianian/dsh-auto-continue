@@ -1,0 +1,8 @@
+{
+  "name": "auto-continue-runtime-test-0.4.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@deepseek-ai/dsh-app-boot": "0.4.0-alpha.1"
+  }
+}
