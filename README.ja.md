@@ -73,7 +73,7 @@ dsh web
 
 | DSH ランタイム | プラグインのバージョン | 設定の場所 |
 | --- | --- | --- |
-| 0.4.0-alpha.1 以降 | 上限なし（`engines.dsh: ">=0.1.0-rc.7"`）。0.4.0-alpha.1 のプロファイルゲート検証済み | **Plugins → dsh-client-auto-continue** |
+| 0.4.0-alpha.1 以降 | 0.24.2 以降（上限なし、`engines.dsh: ">=0.1.0-rc.7"`） | **Plugins → dsh-client-auto-continue** |
 | 0.3.0-rc.1, 0.3.0 | 0.24.1 で動作確認済み | **Plugins → dsh-client-auto-continue** |
 | 0.2.2-rc.1, 0.2.1-rc.2, 0.2.1-alpha.1 | 0.23.0 で動作確認済み | **Plugins → dsh-client-auto-continue** |
 | 0.2.0-rc.1 | 0.12.1 以降 | **Plugins → dsh-client-auto-continue** |

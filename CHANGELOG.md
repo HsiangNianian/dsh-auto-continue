@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.2](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.2) — 2026-12-25
+
+### Changed
+
+- Removed the `<0.4.0-0` upper bound from `engines.dsh` (now `>=0.1.0-rc.7`) and the optional `@deepseek-ai/dsh-settings` peer dependency (now `^0.1.0-rc.7 || ^0.1.7-0 || ^0.2.0-rc.1 || >=0.3.0-rc.1 || >=0.4.0-0`) so DSH `0.4.0-alpha.1` and future runtimes load the plugin instead of rejecting it as `incompatible-version` ([#114](https://github.com/HsiangNianian/dsh-auto-continue/issues/114), thanks @raphael-y7)
+
+### Docs
+
+- Updated the compatibility table and notes in all four READMEs for DSH 0.3+ / `0.4.0-alpha.1` and the uncapped `engines.dsh` policy ([#114](https://github.com/HsiangNianian/dsh-auto-continue/issues/114))
+
+[Upgrade instructions and validation](docs/releases/v0.24.2.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.24.1...v0.24.2)
+
 ## [0.24.1](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.1) — 2026-12-18
 
 ### Fixed

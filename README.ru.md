@@ -73,7 +73,7 @@ dsh web
 
 | Среда DSH | Версия плагина | Где настройки |
 | --- | --- | --- |
-| 0.4.0-alpha.1 и новее | Без верхней границы (`engines.dsh: ">=0.1.0-rc.7"`); проверка допуска профиля пройдена на 0.4.0-alpha.1 | **Plugins → dsh-client-auto-continue** |
+| 0.4.0-alpha.1 и новее | 0.24.2 и новее (без верхней границы, `engines.dsh: ">=0.1.0-rc.7"`) | **Plugins → dsh-client-auto-continue** |
 | 0.3.0-rc.1, 0.3.0 | 0.24.1 проверена | **Plugins → dsh-client-auto-continue** |
 | 0.2.2-rc.1, 0.2.1-rc.2, 0.2.1-alpha.1 | 0.23.0 проверена | **Plugins → dsh-client-auto-continue** |
 | 0.2.0-rc.1 | 0.12.1 и новее | **Plugins → dsh-client-auto-continue** |

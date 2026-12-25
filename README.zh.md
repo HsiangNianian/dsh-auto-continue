@@ -73,7 +73,7 @@ dsh web
 
 | DSH 内核 | 插件版本 | 设置入口 |
 | --- | --- | --- |
-| 0.4.0-alpha.1 及更高版本 | 不设上限（`engines.dsh: ">=0.1.0-rc.7"`）；已通过 0.4.0-alpha.1 加载准入检查 | **插件 → dsh-client-auto-continue** |
+| 0.4.0-alpha.1 及更高版本 | 0.24.2 及以上（不设上限，`engines.dsh: ">=0.1.0-rc.7"`） | **插件 → dsh-client-auto-continue** |
 | 0.3.0-rc.1、0.3.0 | 0.24.1 已验证 | **插件 → dsh-client-auto-continue** |
 | 0.2.2-rc.1、0.2.1-rc.2、0.2.1-alpha.1 | 0.23.0 已验证 | **插件 → dsh-client-auto-continue** |
 | 0.2.0-rc.1 | 0.12.1 及以上 | **插件 → dsh-client-auto-continue** |
