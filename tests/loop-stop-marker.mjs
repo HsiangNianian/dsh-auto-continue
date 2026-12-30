@@ -19,11 +19,15 @@ const host = (options) => {
   h.start();
   return h;
 };
-const message = (turn, content) => ({
-  type: 'assistant/message', seq: turn * 10 - 5, time: Date.now(),
-  data: { turn, step: 1, message: { role: 'assistant', content } },
+const message = (turn, content, seq = turn * 10 - 5, step = 1) => ({
+  type: 'assistant/message', seq, time: Date.now(),
+  data: { turn, step, message: { role: 'assistant', content } },
 });
-const say = (turn, text) => message(turn, [{ type: 'text', text }]);
+const stepStart = (turn, step = 1, seq = turn * 10 - 8) => ({
+  type: 'step/start', seq, time: Date.now(),
+  data: { turn, step },
+});
+const say = (turn, text, seq, step) => message(turn, [{ type: 'text', text }], seq, step);
 const reasoning = (turn, text) => message(turn, [{ type: 'reasoning', text }]);
 const userMessage = (seq) => ({
   type: 'user/message', seq, time: Date.now(),
@@ -97,18 +101,33 @@ try {
   await complete(fenced, quoted, 2, 'Done.\n~~~\nTASK COMPLETE\n~~~');
   assert.equal(quoted.followups.length, 2, 'tilde fences are treated the same way');
 
-  // 29i: a user message queued mid-turn means that turn's marker no longer applies.
+  // 29i: genuine mid-turn user intervention (after the marker or queued for the next turn)
+  // keeps the loop alive instead of stopping on the stale marker.
   const queued = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
   const queue = queued.agent('queue');
   queued.emit(queue, turnStart(1));
-  queued.emit(queue, userMessage(1));
+  queued.emit(queue, say(1, 'TASK COMPLETE', 4));
+  queued.emit(queue, userMessage(5));
   await flush();
-  queued.emit(queue, say(1, 'TASK COMPLETE'));
   queued.emit(queue, turnEnd(1, 'completed'));
   await flush();
   assert.equal(queue.followups.length, 1, 'a marker from before the user spoke does not stop the loop');
   await complete(queued, queue, 2, 'TASK COMPLETE');
-  assert.equal(queue.followups.length, 1, 'the queued turn can still stop the loop by itself');
+  assert.equal(queue.followups.length, 1, 'the next turn can still stop the loop by itself');
+
+  const nextQueued = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const inboxQueue = nextQueued.agent('inbox-queue');
+  inboxQueue.inbox.nextTurn.push({
+    id: 'queued-user',
+    role: 'user',
+    content: [{ type: 'text', text: 'also check X' }],
+    source: { kind: 'user' },
+  });
+  await complete(nextQueued, inboxQueue, 1, 'TASK COMPLETE');
+  assert.equal(inboxQueue.followups.length, 1, 'a next-turn user message queued mid-turn keeps the loop alive');
+  inboxQueue.inbox.nextTurn.length = 0;
+  await complete(nextQueued, inboxQueue, 2, 'TASK COMPLETE');
+  assert.equal(inboxQueue.followups.length, 1, 'once the queued user message is gone a marker stops the loop');
 
   // 29j: off → on is a new authorization, so a previous marker stop is cleared.
   const toggle = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
@@ -144,6 +163,66 @@ try {
   assert.equal(still.followups.length, 0, 'a silent turn after the stop does not restart the loop');
   const stops = printed.filter((line) => line.includes('命中完成标记')).length;
   assert.equal(stops, 1, 'the stop is reported once, not on every later marker');
+
+  // 29l: multi-step turns and text-block boundaries keep each message independent (#115 Case 1).
+  const multiStep = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const progress = multiStep.agent('progress');
+  multiStep.emit(progress, turnStart(1));
+  multiStep.emit(progress, say(1, 'Report written, wrapping up.', 3, 1));
+  multiStep.emit(progress, say(1, 'TASK COMPLETE\nSummary follows.', 6, 2));
+  multiStep.emit(progress, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(progress.followups.length, 0, 'a progress note without a trailing newline does not glue onto the marker');
+
+  const unclosedFence = multiStep.agent('unclosed-fence');
+  multiStep.emit(unclosedFence, turnStart(1));
+  multiStep.emit(unclosedFence, say(1, 'Snippet:\n```ts\nconst x = 1', 3, 1));
+  multiStep.emit(unclosedFence, say(1, 'TASK COMPLETE', 6, 2));
+  multiStep.emit(unclosedFence, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(unclosedFence.followups.length, 0, 'an unclosed code fence in an earlier message does not hide a later marker');
+
+  const multiBlock = multiStep.agent('multi-block');
+  multiStep.emit(multiBlock, turnStart(1));
+  multiStep.emit(multiBlock, message(1, [{ type: 'text', text: 'Done.' }, { type: 'text', text: 'TASK COMPLETE' }], 5, 1));
+  multiStep.emit(multiBlock, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(multiBlock.followups.length, 0, 'multiple text blocks in one message are checked independently');
+
+  // 29m: user-started turns follow real DSH event order: turn/start -> step/start -> user/message -> assistant/message -> turn/end (#115 Case 2).
+  const userTurn = host({ resumeCompletedTurns: true, loopStopMarker: 'TASK COMPLETE' });
+  const started = userTurn.agent('user-started');
+  userTurn.emit(started, turnStart(1));
+  userTurn.emit(started, stepStart(1, 1, 2));
+  userTurn.emit(started, userMessage(3));
+  userTurn.emit(started, say(1, 'TASK COMPLETE', 5, 1));
+  userTurn.emit(started, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(started.followups.length, 0, 'the opening user message does not invalidate the marker written in reply');
+
+  const steeredNoMarker = userTurn.agent('steered-no-marker');
+  userTurn.emit(steeredNoMarker, turnStart(1));
+  userTurn.emit(steeredNoMarker, stepStart(1, 1, 2));
+  userTurn.emit(steeredNoMarker, userMessage(3));
+  userTurn.emit(steeredNoMarker, say(1, 'TASK COMPLETE', 4, 1));
+  userTurn.emit(steeredNoMarker, stepStart(1, 2, 5));
+  userTurn.emit(steeredNoMarker, userMessage(6));
+  userTurn.emit(steeredNoMarker, say(1, 'Working on your steer', 7, 2));
+  userTurn.emit(steeredNoMarker, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(steeredNoMarker.followups.length, 1, 'a mid-turn steer after the marker keeps the loop alive when no new marker follows');
+
+  const steeredWithMarker = userTurn.agent('steered-with-marker');
+  userTurn.emit(steeredWithMarker, turnStart(1));
+  userTurn.emit(steeredWithMarker, stepStart(1, 1, 2));
+  userTurn.emit(steeredWithMarker, userMessage(3));
+  userTurn.emit(steeredWithMarker, say(1, 'TASK COMPLETE', 4, 1));
+  userTurn.emit(steeredWithMarker, stepStart(1, 2, 5));
+  userTurn.emit(steeredWithMarker, userMessage(6));
+  userTurn.emit(steeredWithMarker, say(1, 'Handled.\nTASK COMPLETE', 7, 2));
+  userTurn.emit(steeredWithMarker, turnEnd(1, 'completed'));
+  await flush();
+  assert.equal(steeredWithMarker.followups.length, 0, 'a fresh marker written after a mid-turn steer stops the loop');
 
   console.log('Autonomous loop stop marker ✅');
 } finally {
