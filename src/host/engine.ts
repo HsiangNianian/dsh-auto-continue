@@ -1222,7 +1222,9 @@ export class AutoContinueRunner {
         if (this.hasVisibleContent(event.data.message.content)) state.turnOutput = 'visible';
         else if (state.turnOutput === 'empty') state.turnOutput = 'silent';
         // 自主循环的完成标记只读模型自己写出的可见文本, 不看工具结果。
-        if (state.turnStopMarker !== '') state.turnVisibleText += this.assistantText(event);
+        if (state.turnStopMarker !== '' && this.messageReportsStopMarker(event, state.turnStopMarker)) {
+          state.turnMarkerEpoch = state.loopEpoch;
+        }
       }
       this.onAssistantMessage(sessionId, state, event);
     }
@@ -1261,6 +1263,30 @@ export class AutoContinueRunner {
       .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
       .map((part) => part.text)
       .join('');
+  }
+
+  /** Check each text block of one assistant message independently so multi-step messages and unclosed code fences never bleed across boundaries. */
+  private messageReportsStopMarker(event: SessionEvent<'assistant/message'>, marker: string): boolean {
+    const content = event.data.message.content;
+    if (!Array.isArray(content)) return false;
+    return content.some(
+      (part): part is { type: 'text'; text: string } =>
+        part !== null && typeof part === 'object' && part.type === 'text' && typeof part.text === 'string' &&
+        stopMarkerReported(part.text, marker),
+    );
+  }
+
+  /** Whether the user already queued a next-turn message while this turn was running. */
+  private hasQueuedUserMessage(sessionId: SessionId, state: SessionState): boolean {
+    const nextTurn = (this.ctx.agents.get(sessionId)?.inbox as {
+      nextTurn?: readonly { id?: string; source?: { kind?: string } }[];
+    } | undefined)?.nextTurn;
+    if (!Array.isArray(nextTurn)) return false;
+    return nextTurn.some(
+      message =>
+        message?.source?.kind === 'user' &&
+        (typeof message.id !== 'string' || !state.pendingEchoMessageIds.has(message.id)),
+    );
   }
 
   private assistantChunkText(chunk: StreamChunk): string {
@@ -1541,8 +1567,7 @@ export class AutoContinueRunner {
         state.loopFired = false;
         // 只在本回合确有标记可匹配时累积文本, 否则白白占着整段对话。
         state.turnStopMarker = this.sessionConfig(sessionId).loopStopMarker;
-        state.turnLoopEpoch = state.loopEpoch;
-        state.turnVisibleText = '';
+        state.turnMarkerEpoch = undefined;
         state.turnOutput = 'empty';
         state.outputTurn = event.data.turn;
         state.outputStartSeq = event.seq;
@@ -1556,13 +1581,12 @@ export class AutoContinueRunner {
         state.running = false;
         const loopCancelPending = state.loopFired;
         state.loopFired = false;
-        // 取出并立即释放本回合文本: 检查完就不再保留, 空闲会话不囤积转录。
-        const turnVisibleText = state.turnVisibleText;
-        state.turnVisibleText = '';
+        const turnMarkerEpoch = state.turnMarkerEpoch;
+        state.turnMarkerEpoch = undefined;
         const turnStopMarker = state.turnStopMarker;
         state.turnStopMarker = '';
-        // 回合进行中用户插队会把 loopEpoch 推高: 那一回合的标记不再作数。
-        const markerStillApplies = state.turnLoopEpoch === state.loopEpoch;
+        // 标记写出后若用户又介入或重新开启循环, loopEpoch 会高于 turnMarkerEpoch, 旧标记作废。
+        const markerMatched = turnStopMarker !== '' && turnMarkerEpoch !== undefined && turnMarkerEpoch === state.loopEpoch;
         this.cancelPending(sessionId, '收到新的 turn/end');
         const turnOutput = state.outputTurn === event.data.turn ? state.turnOutput : 'unknown';
         state.turnOutput = 'unknown';
@@ -1613,7 +1637,7 @@ export class AutoContinueRunner {
             }
             // 模型在可见文本里写了完成标记: 这是唯一的「任务已完成」信号。
             // 停下后本会话不再续跑, 直到用户发消息或重新开启循环。
-            if (!state.loopStopped && turnStopMarker !== '' && markerStillApplies && stopMarkerReported(turnVisibleText, turnStopMarker)) {
+            if (!state.loopStopped && markerMatched && !this.hasQueuedUserMessage(sessionId, state)) {
               state.loopStopped = true;
               this.log(`自主循环: 回合文本命中完成标记, 停止继续 ${sessionId}`);
               const config = this.sessionConfig(sessionId);

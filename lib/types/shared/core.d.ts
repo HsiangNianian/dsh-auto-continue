@@ -438,21 +438,20 @@ export interface SessionState {
     /** 上次观察到的循环开关; 由关到开时清零轮数。 */
     loopEnabled: boolean | undefined;
     /**
-     * 本回合可见的模型文本, 用于自主循环的完成标记检测。只有本回合开始时尚有
-     * 标记可匹配时才累积; 回合结束检查后立刻清空, 空闲会话不会囤积文本。
+     * 本回合命中完成标记时的 loopEpoch(`undefined` = 尚未命中)。
+     * 命中后若用户再介入或重新开启循环, `loopEpoch` 会推高, 让旧标记失效;
+     * 而本回合自己的开场 `user/message` 先于 `assistant/message` 到达, 不会误伤随后的标记。
      */
-    turnVisibleText: string;
-    /** 本回合开始时生效的完成标记(空串 = 未配置, 不累积文本)。 */
+    turnMarkerEpoch: number | undefined;
+    /** 本回合开始时生效的完成标记(空串 = 未配置, 不检测)。 */
     turnStopMarker: string;
     /** 本会话的自主循环已被完成标记停下(用户发消息或重新开启循环后解除)。 */
     loopStopped: boolean;
     /**
-     * 用户介入的代数。用户在回合进行中排队新消息会加一, 使该回合结束时的完成
-     * 标记失效——否则排队回合跑完后循环会莫名其妙地停下。
+     * 用户介入的代数。用户介入或重新开启循环会加一, 让此前已经写出的完成标记
+     * 失效——否则新消息到来后循环会莫名其妙地停下。
      */
     loopEpoch: number;
-    /** 本回合开始时的 loopEpoch, 用来判定标记是否仍属于当前上下文。 */
-    turnLoopEpoch: number;
 }
 export declare const freshState: () => SessionState;
 export declare const RECOVERY_WINDOW_MS: number;

@@ -190,6 +190,10 @@ export declare class AutoContinueRunner {
     private hasVisibleContent;
     /** 从 assistant/message 事件提取纯文本。 */
     private assistantText;
+    /** Check each text block of one assistant message independently so multi-step messages and unclosed code fences never bleed across boundaries. */
+    private messageReportsStopMarker;
+    /** Whether the user already queued a next-turn message while this turn was running. */
+    private hasQueuedUserMessage;
     private assistantChunkText;
     private normalizedSegment;
     private isNearDuplicateSegment;
