@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.3](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.3) — 2026-12-30
+
+### Fixed
+
+- Autonomous loop stop marker detection missed multi-step turns where the model wrote progress text between tool calls without a trailing newline, because all `assistant/message` text in the turn was concatenated with no separator (and unclosed code fences could leak into later messages). Each assistant message's text blocks are now checked independently ([#115](https://github.com/HsiangNianian/dsh-auto-continue/issues/115), [#116](https://github.com/HsiangNianian/dsh-auto-continue/pull/116), thanks @laurence8023)
+- Autonomous loop stop marker detection never worked on user-started turns because `turn/start` snapshotted `loopEpoch` before DSH emitted the turn's opening `user/message`, which bumped `loopEpoch` and invalidated the reply's marker. The epoch is now captured when the marker itself is emitted, and `turn/end` also checks `agent.inbox.nextTurn` so a user message queued mid-turn still keeps the loop alive ([#115](https://github.com/HsiangNianian/dsh-auto-continue/issues/115), [#116](https://github.com/HsiangNianian/dsh-auto-continue/pull/116), thanks @laurence8023)
+
+[Upgrade instructions and validation](docs/releases/v0.24.3.md) · [Full changes](https://github.com/HsiangNianian/dsh-auto-continue/compare/v0.24.2...v0.24.3)
+
 ## [0.24.2](https://github.com/HsiangNianian/dsh-auto-continue/releases/tag/v0.24.2) — 2026-12-25
 
 ### Changed
